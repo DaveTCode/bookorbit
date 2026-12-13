@@ -80,6 +80,22 @@ function makeDetail(overrides: Partial<BookDetail> = {}): BookDetail {
 }
 
 describe('mergeBookCardWithDetail', () => {
+  it('updates the displayed provider score independently of personal stars and clears it when providers are removed', () => {
+    const book = makeBook({ rating: 1, communityRating: 4.65 })
+    const detail = makeDetail({
+      rating: 1,
+      communityRatings: [
+        { provider: 'hardcover', rating: 4.72, ratingCount: null, updatedAt: null },
+        { provider: 'goodreads', rating: 4.61, ratingCount: 123, updatedAt: null },
+      ],
+    })
+    const next = mergeBookCardWithDetail(book, detail)
+    expect(next.communityRating).toBe(4.72)
+    expect(next.rating).toBe(1)
+    expect(detectChangedColumns(book, next)).toContain('communityRating')
+    expect(mergeBookCardWithDetail(next, { ...detail, communityRatings: [] }).communityRating).toBeNull()
+  })
+
   it('takes scalar fields from detail', () => {
     const book = makeBook()
     const detail = makeDetail({

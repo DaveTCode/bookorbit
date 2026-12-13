@@ -1438,7 +1438,7 @@ export class BookService {
     let bookTotal: number | undefined;
     let cardPage: Awaited<ReturnType<BookRepository['findCards']>>;
     if (collapseLinked) {
-      const sortByRepresentative = query.sort.some(({ field }) => field === 'lastReadAt');
+      const sortByRepresentative = this.sortsOnDisplayedEdition(query.sort);
       const folded = await this.bookRepo.findCardsLinkCollapsed({ ...cardQuery, ...(sortByRepresentative ? { sortByRepresentative } : {}) });
       cardPage = folded;
       bookTotal = folded.bookTotal;
@@ -1485,6 +1485,10 @@ export class BookService {
    */
   private async shouldCollapseLinks(query: BookQuery, where: SQL | undefined): Promise<boolean> {
     return query.collapseLinked === true && (await this.bookRepo.hasCollapsibleLinks(where));
+  }
+
+  private sortsOnDisplayedEdition(sort: SortSpec[]): boolean {
+    return sort.some(({ field }) => field === 'lastReadAt' || field === 'communityRating');
   }
 
   private async attachCardLinks(cards: BookCard[], viewer: RequestUser | undefined): Promise<void> {
@@ -1539,7 +1543,7 @@ export class BookService {
     let collapseLinked = false;
     try {
       collapseLinked = await this.shouldCollapseLinks(query, where);
-      const sortByRepresentative = query.sort.some(({ field }) => field === 'lastReadAt');
+      const sortByRepresentative = this.sortsOnDisplayedEdition(query.sort);
       const randomSeedOption = query.randomSeed !== undefined ? { randomSeed: query.randomSeed } : {};
       let response: JumpBucketsResponse;
       if (strategy.kind === 'temporal') {

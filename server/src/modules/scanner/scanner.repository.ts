@@ -1,4 +1,5 @@
 import { realignAudioTrackOrder } from '../../db/audio-track-order';
+import { bookCommunityRatingSql } from '../../db/book-community-rating';
 import {
   bumpKoreaderHashRevisions,
   recordBookFileHashHistory,
@@ -1081,6 +1082,7 @@ export class ScannerRepository {
           publishedYear: bookMetadata.publishedYear,
           language: bookMetadata.language,
           rating: bookMetadata.rating,
+          communityRating: bookCommunityRatingSql(books.id),
           coverSource: bookMetadata.coverSource,
           lockedFields: bookMetadata.lockedFields,
           subtitle: bookMetadata.subtitle,

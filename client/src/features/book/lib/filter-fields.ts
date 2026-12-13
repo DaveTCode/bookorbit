@@ -298,12 +298,13 @@ export function matchesPreset(rule: Rule, preset: NumberPreset | DatePreset): bo
 /** A new filter on `field`, already complete when its field has a sensible starting value. */
 export function defaultRule(field: RuleField, customType?: CustomMetadataFieldType | null): Rule {
   const kind = filterKindOf(field, customType)
-  const operator = kind === 'rating' ? 'gte' : (operatorsFor(field, customType)[0] ?? 'eq')
+  const isScore = kind === 'rating' || field === 'communityRating'
+  const operator = isScore ? 'gte' : (operatorsFor(field, customType)[0] ?? 'eq')
   const rule = { type: 'rule', field, operator } as Rule
   if (isCommunityRatingField(field)) Object.assign(rule, { provider: 'any' })
   if (LIST_OPERATORS.includes(operator)) rule.value = []
   else if (RELATIVE_DAY_OPERATORS.includes(operator)) rule.value = DEFAULT_RELATIVE_DAYS
-  else if (kind === 'rating') rule.value = 4
+  else if (isScore) rule.value = 4
   return rule
 }
 

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronRight, LibraryBig } from '@lucide/vue'
 import { FORMAT_TO_GROUP, isComicFormat, type BookCard } from '@bookorbit/types'
 import BookCoverSurface from '../BookCoverSurface.vue'
+import CommunityRatingBadge from '../CommunityRatingBadge.vue'
 import BookTableChipsCell from './BookTableChipsCell.vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
@@ -98,6 +99,8 @@ function handleOpenSeries() {
   </div>
 
   <BookTableChipsCell v-else-if="colId === 'authors'" :value="book.authors" :is-active="false" is-read-only :link-fn="linkFn" />
+
+  <CommunityRatingBadge v-else-if="colId === 'communityRating' && book.communityRating != null" :rating="book.communityRating" class="text-sm" />
 
   <div v-else-if="colId === 'actions'" class="flex h-full w-6 items-center justify-center">
     <Tooltip>

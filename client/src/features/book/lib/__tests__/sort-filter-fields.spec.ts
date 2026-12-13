@@ -46,7 +46,7 @@ describe('filter rules', () => {
     expect(defaultRule('author', null)).toEqual({ type: 'rule', field: 'author', operator: 'includesAny', value: [] })
     expect(defaultRule('rating', null)).toEqual({ type: 'rule', field: 'rating', operator: 'gte', value: 4 })
     expect(defaultRule('addedAt', null)).toMatchObject({ field: 'addedAt', operator: 'withinLast', value: 30 })
-    expect(defaultRule('communityRating', null)).toMatchObject({ field: 'communityRating', provider: 'any' })
+    expect(defaultRule('communityRating', null)).toMatchObject({ field: 'communityRating', provider: 'any', operator: 'gte', value: 4 })
   })
 
   it('carries a value across operators where it still fits', () => {

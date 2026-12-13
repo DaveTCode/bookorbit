@@ -1,4 +1,4 @@
-export const CARD_OVERLAY_KEYS = ["progress-bar", "format", "rating", "read-status", "lock-status", "series-position"] as const;
+export const CARD_OVERLAY_KEYS = ["progress-bar", "format", "rating", "community-rating", "read-status", "lock-status", "series-position"] as const;
 export type CardOverlayKey = (typeof CARD_OVERLAY_KEYS)[number];
 
 /**

@@ -18,6 +18,7 @@ export type StaticColumnId =
   | 'publishedYear'
   | 'language'
   | 'rating'
+  | 'communityRating'
   | 'metadataScore'
   | 'genres'
   | 'tags'
@@ -240,6 +241,18 @@ export const COLUMN_DEFS: ColumnDef[] = [
     pinned: null,
     accessor: (book) => book.ratingExact ?? book.rating,
     lockField: 'rating',
+  },
+  {
+    id: 'communityRating',
+    header: 'Community Rating',
+    cellType: 'number',
+    isEditable: false,
+    sortField: 'communityRating',
+    defaultWidth: 150,
+    minWidth: 100,
+    defaultVisible: true,
+    pinned: null,
+    accessor: (book) => book.communityRating ?? null,
   },
   {
     id: 'metadataScore',

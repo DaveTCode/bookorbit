@@ -4,6 +4,7 @@ import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_F
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
+import CommunityRatingBadge from './CommunityRatingBadge.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
 import { cardMediaView } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
@@ -193,6 +194,7 @@ const hasProgress = computed(() => props.book.readingProgress != null && props.b
 const showProgressBar = computed(() => cardOverlays.value.includes('progress-bar') && hasProgress.value)
 const showFormatOverlay = computed(() => cardOverlays.value.includes('format') && hasFormatBadges.value)
 const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && props.book.rating != null)
+const showCommunityRating = computed(() => cardOverlays.value.includes('community-rating') && props.book.communityRating != null)
 const showLockStatusPill = computed(() => cardOverlays.value.includes('lock-status') && !props.selectionMode && !isMissing.value)
 const metadataLocked = computed(() => props.book.hasMetadataLocks)
 
@@ -680,12 +682,15 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
 
           <!-- Bottom-left overlay: rating -->
           <div
-            v-if="showRatingOverlay && !selectionMode"
-            class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 bg-black/60 rounded-full px-1.5 py-0.5 pointer-events-none transition-opacity duration-150"
+            v-if="(showRatingOverlay || showCommunityRating) && !selectionMode"
+            class="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-1 bg-black/60 rounded-full px-1.5 py-0.5 pointer-events-none transition-opacity duration-150"
             :class="restFadeClass"
           >
-            <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
-            <span class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
+            <template v-if="showRatingOverlay">
+              <Star class="size-3" :style="{ fill: ratingColor, color: ratingColor }" />
+              <span class="text-[9px] font-bold text-white leading-none">{{ formatNumber(book.ratingExact ?? book.rating ?? 0) }}</span>
+            </template>
+            <CommunityRatingBadge v-if="showCommunityRating" :rating="book.communityRating" class="text-[9px] font-bold text-white leading-none" />
           </div>
 
           <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->

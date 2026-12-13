@@ -210,6 +210,34 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
     await closeAuthorizationMatrixE2EContext(ctx);
   });
 
+  it('sorts exact community scores separately from personal stars, including when listings are folded', async () => {
+    await ctx.db.insert(schema.bookCommunityRatings).values([
+      { bookId: ids.alpha, provider: 'goodreads', rating: 3 },
+      { bookId: ids.alpha, provider: 'hardcover', rating: 4.72 },
+      { bookId: ids.zeta, provider: 'hardcover', rating: 4.71 },
+      { bookId: ids.hyperionEpub, provider: 'hardcover', rating: 5 },
+      { bookId: ids.mid, provider: 'hardcover', rating: 5 },
+    ]);
+
+    for (const collapseSeries of [false, true]) {
+      for (const collapseLinked of [false, true]) {
+        for (const dir of ['asc', 'desc'] as const) {
+          const page = await listLibrary(ebooksOnly.accessToken, ebooks.libraryId, {
+            collapseSeries,
+            collapseLinked,
+            sort: [{ field: 'communityRating', dir }],
+          });
+          const scored = [ids.zeta, ids.alpha];
+          if (!collapseLinked) scored.push(ids.hyperionEpub);
+          if (dir === 'desc') scored.reverse();
+          expect(page.items.slice(0, scored.length).map((book) => book.id)).toEqual(scored);
+          expect(card(page, ids.alpha)).toMatchObject({ communityRating: 4.72, rating: null });
+          expect(page.items.slice(scored.length).every((book) => book.communityRating === null)).toBe(true);
+        }
+      }
+    }
+  });
+
   it('G1: a library grid keeps its own card and badges the linked audiobook from the other library', async () => {
     const page = await listLibrary(reader.accessToken, ebooks.libraryId);
 

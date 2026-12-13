@@ -1,5 +1,6 @@
 import type { BookCard, BookDetail, BookFileRef } from '@bookorbit/types'
 import type { ColumnId } from '@/features/book/composables/useTableColumns'
+import { highestCommunityRating } from './community-rating'
 import { primarySeriesUnit, primarySeriesVolumeIndex } from '@/features/series/lib/series-unit-label'
 
 function toBookFileRef(file: BookDetail['files'][number]): BookFileRef {
@@ -34,6 +35,7 @@ export function mergeBookCardWithDetail(book: BookCard, detail: BookDetail): Boo
     seriesMemberships: detail.seriesMemberships,
     rating: detail.rating,
     ratingExact: detail.ratingExact,
+    communityRating: highestCommunityRating(detail.communityRatings),
     authors: detail.authors.map((author) => author.name),
     genres: detail.genres,
     files: detail.files.map(toBookFileRef),
@@ -87,6 +89,7 @@ export function detectChangedColumns(previous: BookCard, next: BookCard): Column
   if (previous.publishedYear !== next.publishedYear) changed.add('publishedYear')
   if (previous.language !== next.language) changed.add('language')
   if ((previous.ratingExact ?? previous.rating) !== (next.ratingExact ?? next.rating)) changed.add('rating')
+  if ((previous.communityRating ?? null) !== (next.communityRating ?? null)) changed.add('communityRating')
   if (previous.metadataScore !== next.metadataScore) changed.add('metadataScore')
   if (!sameStringArray(previous.genres, next.genres)) changed.add('genres')
   if (previous.publisher !== next.publisher) changed.add('publisher')

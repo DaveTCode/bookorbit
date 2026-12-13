@@ -9,6 +9,14 @@ Once added, an external provider works like a built-in source. It shows up in ma
 Dock, auto-fetch and library refresh, it can fill field rules, and it gets its own icon and colour
 wherever it appears. Adding one needs no BookOrbit update.
 
+**Community Rating** is separate from your personal **Rating**. To rank books, select
+**Sort > Community Rating** or click the **Community Rating** table header. Sorting uses
+the highest available provider score without rounding; books without a score come last
+in either direction. Folded editions and series use the score of the displayed book.
+**Filter > Metadata > Community Rating** can match any provider or
+one you choose. To toggle the cover badge independently of personal stars, use
+**Settings > Appearance > Book covers > Card overlays**.
+
 ## Ready-made providers
 
 | Provider     | Good for                                                                                                                                   | Image                                     |

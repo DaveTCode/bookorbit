@@ -46,6 +46,7 @@ import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import PersonalRatingStars from './PersonalRatingStars.vue'
+import CommunityRatingBadge from './CommunityRatingBadge.vue'
 import { savePersonalRating } from '@/features/book/lib/personal-rating'
 import { displayPublishedDate } from '../lib/published-date'
 import { bookFormatEntries, formatKeyCode, formatKeyName, type BookFormatEntry } from '@/features/book/lib/book-formats'
@@ -461,6 +462,7 @@ function handleRowAuxClick(event: MouseEvent) {
     <!-- Right badges + actions -->
     <div v-if="!selectionMode" class="flex items-center gap-1.5 shrink-0" @click.stop @auxclick.stop>
       <!-- Star rating -->
+      <CommunityRatingBadge :rating="book.communityRating" class="text-xs text-muted-foreground" />
       <div class="hidden sm:flex items-center">
         <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="12" @rate="setRating" />
       </div>

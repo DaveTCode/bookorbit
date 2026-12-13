@@ -159,6 +159,15 @@ const presentBookWithCover: BookCard = {
   hasCover: true,
 }
 
+it('can show a fractional community score on an unrated book without enabling personal stars', async () => {
+  cardOverlays.value = ['community-rating']
+  const wrapper = mountCard({ ...presentBook, communityRating: 4.73 })
+  expect(wrapper.text()).toContain('4.73')
+  cardOverlays.value = ['rating']
+  await nextTick()
+  expect(wrapper.text()).not.toContain('4.73')
+})
+
 describe('BookCoverCard — missing state', () => {
   it('renders an amber inset ring overlay when missing', () => {
     const wrapper = mountCard(missingBook)

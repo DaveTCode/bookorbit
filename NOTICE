@@ -21,5 +21,10 @@ The required attribution is:
     Additional copyright is held by the respective BookOrbit contributors.
     Original project: https://github.com/bookorbit/bookorbit
 
+Lit fork modification notice, 2026-12-13:
+This is a modified version of BookOrbit and is not an official BookOrbit release.
+Lit adds community rating to library sorting and book displays without changing
+readers' personal ratings.
+
 See ADDITIONAL_TERMS.md for the conditions governing display, source access,
 modified versions, preservation, and trademarks.

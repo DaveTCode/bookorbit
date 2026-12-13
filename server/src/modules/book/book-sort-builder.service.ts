@@ -4,6 +4,7 @@ import { AnyColumn, SQL, sql } from 'drizzle-orm';
 import { MAX_RANDOM_SORT_SEED, parseCustomSortFieldId } from '@bookorbit/types';
 import type { CustomMetadataFieldType, CustomMetadataFieldTypeMap, SortField, SortSpec } from '@bookorbit/types';
 import { bookLastReadAtSql } from '../../db/book-last-read';
+import { communityScore } from '../../db/book-community-rating';
 import {
   authors,
   bookAuthors,
@@ -138,6 +139,9 @@ export class BookSortBuilder {
         result.push(
           sql`(SELECT ubs.started_at FROM user_book_status ubs WHERE ubs.book_id = books.id AND ubs.user_id = ${userId}) ${sql.raw(D)} NULLS LAST`,
         );
+        break;
+      case 'communityRating':
+        result.push(sql`${communityScore} ${sql.raw(D)} NULLS LAST`);
         break;
       case 'rating':
         if (userId === undefined) throw new BadRequestException('rating sort requires an authenticated user');

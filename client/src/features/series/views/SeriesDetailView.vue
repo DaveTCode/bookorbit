@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
+import { highestCommunityRating } from '@/features/book/lib/community-rating'
 import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, Pencil } from '@lucide/vue'
 import { toast } from 'vue-sonner'
@@ -112,6 +113,7 @@ const leadBook = ref<{
   publishedYear: number | null
   language: string | null
   rating: number | null
+  communityRating: number | null
   genres: string[]
   description: string | null
 } | null>(null)
@@ -170,6 +172,7 @@ const leadMetaItems = computed(() => {
   if (leadBook.value.publishedYear != null) items.push(String(leadBook.value.publishedYear))
   if (leadBook.value.language) items.push(leadBook.value.language.toUpperCase())
   if (leadBook.value.rating != null) items.push(`${leadBook.value.rating.toFixed(1)}★`)
+  if (leadBook.value.communityRating != null) items.push(t('book.card.communityScore', { score: formatNumber(leadBook.value.communityRating) }))
   return items
 })
 const leadPositionLabel = computed(() => {
@@ -383,6 +386,7 @@ async function loadLeadBookPreview(preserveCurrent = false) {
       publishedYear: firstBook.publishedYear,
       language: firstBook.language,
       rating: firstBook.rating,
+      communityRating: firstBook.communityRating ?? null,
       genres: firstBook.genres,
       description: null,
     }
@@ -403,6 +407,7 @@ async function loadLeadBookPreview(preserveCurrent = false) {
       publishedYear: detail.publishedYear ?? firstBook.publishedYear,
       language: detail.language ?? firstBook.language,
       rating: detail.rating ?? firstBook.rating,
+      communityRating: highestCommunityRating(detail.communityRatings),
       genres: detail.genres.length > 0 ? detail.genres : firstBook.genres,
       description: detail.description,
     }

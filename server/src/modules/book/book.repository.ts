@@ -44,6 +44,7 @@ import { LINK_FOLDED_BY_PREFERENCE_SQL, LINK_FOLDED_BY_SORT_SQL, LINK_FOLDED_COU
 import { preserveOutgoingChapters } from '../../db/preserve-audiobook-revision';
 import { DB } from '../../db';
 import { bookLastReadAtSql, bookLastReadJoinSql, bookLastReadOnSql, bookLastReadRowsSql } from '../../db/book-last-read';
+import { bookCommunityRatingSql, communityScoreJoin, communityScoreOn, communityScoreRows } from '../../db/book-community-rating';
 import { workCountSql } from '../../db/book-work-key';
 import * as schema from '../../db/schema';
 import {
@@ -108,6 +109,7 @@ type CollapsedRawRow = {
   language: string | null;
   rating: number | null;
   rating_exact: number | null;
+  community_rating: number | null;
   metadata_score: number | null;
   cover_source: string | null;
   locked_fields: string[] | null;
@@ -603,6 +605,7 @@ export class BookRepository {
         publishedYear: bookMetadata.publishedYear,
         language: bookMetadata.language,
         rating: userBookRatings.rating,
+        communityRating: bookCommunityRatingSql(books.id),
         ratingExact: userBookRatings.ratingExact,
         coverSource: bookMetadata.coverSource,
         lockedFields: bookMetadata.lockedFields,
@@ -621,6 +624,7 @@ export class BookRepository {
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .leftJoin(userBookRatings, and(eq(userBookRatings.bookId, books.id), eq(userBookRatings.userId, userId)))
       .leftJoin(bookLastReadRowsSql(userId), bookLastReadOnSql(books.id))
+      .leftJoin(communityScoreRows, communityScoreOn(books.id))
       .where(visibleWhere)
       .orderBy(...orderBy)
       .limit(limit)
@@ -656,7 +660,7 @@ export class BookRepository {
   /**
    * `findCards` with linked books folded into one card per group. Filtering comes first, so only
    * matching members compete. The card shows the group's representative (`linkMembersCte`) at the
-   * position of the member the sort puts first, or its own position for Last Read. The window
+   * position of the member the sort puts first, or its own position for Last Read and Community Rating. The window
    * functions run over matching linked books only, and an anti-join drops the folded ones.
    */
   async findCardsLinkCollapsed(opts: {
@@ -682,6 +686,7 @@ export class BookRepository {
       LEFT JOIN link_members member ON member.id = books.id AND member.matched_members > 1
       LEFT JOIN link_members rep ON rep.group_id = member.group_id AND rep.pref_rn = 1
       ${bookLastReadJoinSql(sql`books.id`, userId)}
+      ${communityScoreJoin(books.id)}
       CROSS JOIN folded
       WHERE ${link.where}
       ORDER BY ${sql.join(orderBy, sql`, `)}
@@ -783,6 +788,7 @@ export class BookRepository {
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .leftJoin(userBookRatings, and(eq(userBookRatings.bookId, books.id), eq(userBookRatings.userId, opts.userId)))
       .leftJoin(bookLastReadRowsSql(opts.userId), bookLastReadOnSql(books.id))
+      .leftJoin(communityScoreRows, communityScoreOn(books.id))
       .where(this.visibleWhere(opts.where))
       .orderBy(...opts.orderBy)
       .limit(opts.limit)
@@ -1023,6 +1029,7 @@ export class BookRepository {
       language: string | null;
       rating: number | null;
       ratingExact?: number | null;
+      communityRating?: number | null;
       metadataScore: number | null;
       coverSource: string | null;
       lockedFields: string[] | null;
@@ -1325,16 +1332,18 @@ export class BookRepository {
           COALESCE(SUM(COALESCE(book_count, 1)), 0)${link.addFolded} AS book_total
         FROM representatives
       )
-      SELECT r.*, totals.total_count, totals.work_total, totals.book_total
+      SELECT r.*, community_scores.score AS community_rating, totals.total_count, totals.work_total, totals.book_total
       FROM totals
       LEFT JOIN LATERAL (
         SELECT r.*
         FROM representatives r
         ${bookLastReadJoinSql(sql`r.id`, userId)}
+        ${communityScoreJoin(sql`r.id`)}
         ORDER BY ${orderBy}
         LIMIT ${limit} OFFSET ${offset}
       ) r ON true
       ${bookLastReadJoinSql(sql`r.id`, userId)}
+      LEFT JOIN LATERAL (SELECT ${bookCommunityRatingSql(sql`r.id`)} AS score) community_scores ON true
       ORDER BY ${orderBy}
     `);
 
@@ -1361,6 +1370,7 @@ export class BookRepository {
       publishedYear: r.published_year,
       language: r.language,
       rating: r.rating,
+      communityRating: r.community_rating,
       ratingExact: r.rating_exact,
       metadataScore: r.metadata_score !== null ? Number(r.metadata_score) : null,
       coverSource: r.cover_source,
@@ -1421,6 +1431,7 @@ export class BookRepository {
         LEFT JOIN ${bookMetadata} ON ${bookMetadata.bookId} = ${books.id}
         ${source.join}
         ${bookLastReadJoinSql(books.id, opts.userId)}
+        ${communityScoreJoin(books.id)}
         WHERE ${link.where}
       `,
         maxBuckets: opts.maxBuckets,
@@ -1563,6 +1574,7 @@ export class BookRepository {
           (ROW_NUMBER() OVER (ORDER BY ${orderBy}) - 1) AS item_index
         FROM representatives r
         ${bookLastReadJoinSql(sql`r.id`, opts.userId)}
+        ${communityScoreJoin(sql`r.id`)}
       `,
         maxBuckets: opts.maxBuckets,
       }),

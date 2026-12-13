@@ -53,7 +53,7 @@ const limits = computed(() => {
     case 'fileSize':
       return { min: '0', step: '0.1', max: undefined }
     case 'communityRating':
-      return { min: '0', step: '0.1', max: '5' }
+      return { min: '0', step: 'any', max: '5' }
     case 'communityRatingCount':
       return { min: '0', step: '1', max: undefined }
     case 'metadataScore':

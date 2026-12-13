@@ -146,6 +146,11 @@ const overlayOptions = computed<{ key: CardOverlayKey; label: string; hint: stri
     hint: t('settings.appearance.bookCovers.overlays.rating.hint'),
   },
   {
+    key: 'community-rating',
+    label: t('book.filter.fields.communityRating'),
+    hint: t('settings.appearance.bookCovers.overlays.communityRatingHint'),
+  },
+  {
     key: 'read-status',
     label: t('settings.appearance.bookCovers.overlays.readStatus.label'),
     hint: t('settings.appearance.bookCovers.overlays.readStatus.hint'),

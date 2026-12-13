@@ -60,6 +60,7 @@ export function useTableQuickFilters(viewType: TableViewType) {
         'tags',
         'readStatus',
         'rating',
+        'communityRating',
         'pageCount',
         'publishedDate',
         'publishedYear',
@@ -76,6 +77,8 @@ export function useTableQuickFilters(viewType: TableViewType) {
   }
 
   function buildQuickFilterRule(colId: string, key: string): Rule | null {
+    if (colId === 'communityRating')
+      return { type: 'rule', field: 'communityRating', provider: 'any', operator: key === 'missing' ? 'isEmpty' : 'isNotEmpty' }
     if (colId === 'format') return { type: 'rule', field: 'fileAvailability', operator: key === 'missing' ? 'isMissing' : 'isPresent' }
     if (colId === 'cover' && key === 'missingAudio') return { type: 'rule', field: 'audioCover', operator: 'isMissing' }
     if (colId === 'cover') return { type: 'rule', field: 'cover', operator: key === 'missing' ? 'isMissing' : 'isPresent' }

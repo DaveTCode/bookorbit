@@ -31,6 +31,7 @@ type BookRow = {
   language: string | null;
   rating: number | null;
   ratingExact?: number | null;
+  communityRating?: number | null;
   metadataScore?: number | null;
   coverSource: string | null;
   lockedFields: string[] | null;
@@ -245,6 +246,7 @@ export function assembleBookCards(
       genres: genresByBook.get(row.id) ?? [],
       rating: row.rating ?? null,
       ratingExact: row.ratingExact ?? null,
+      communityRating: row.communityRating ?? null,
       readingProgress,
       readStatus: statusByBookId.get(row.id) ?? null,
       addedAt: row.addedAt.toISOString(),

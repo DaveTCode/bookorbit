@@ -32,8 +32,20 @@ function presetsStorageKey(viewType: TableViewType): string {
 }
 
 function getBuiltInPresets(allColumnIds: string[]): TablePreset[] {
-  const defaultVisible = ['cover', 'title', 'authors', 'seriesName', 'seriesIndex', 'publishedYear', 'rating', 'readStatus', 'format', 'actions']
-  const compactVisible = ['cover', 'title', 'authors', 'rating', 'readStatus', 'actions']
+  const defaultVisible = [
+    'cover',
+    'title',
+    'authors',
+    'seriesName',
+    'seriesIndex',
+    'publishedYear',
+    'rating',
+    'communityRating',
+    'readStatus',
+    'format',
+    'actions',
+  ]
+  const compactVisible = ['cover', 'title', 'authors', 'rating', 'communityRating', 'readStatus', 'actions']
   const metadataVisible = [
     'cover',
     'title',

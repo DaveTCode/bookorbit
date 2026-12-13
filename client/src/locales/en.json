@@ -393,6 +393,7 @@
             "label": "Rating",
             "hint": "Star rating indicator at bottom-left"
           },
+          "communityRatingHint": "Highest community score from a metadata provider",
           "readStatus": {
             "label": "Read status",
             "hint": "Color icon showing the current reading status at top-left"
@@ -7310,6 +7311,7 @@
     "card": {
       "missing": "Missing",
       "selectBook": "Select {title}",
+      "communityScore": "Community rating: {score}/5",
       "moreActions": "More actions for {title}",
       "dock": {
         "continue": "Continue",
@@ -7536,6 +7538,7 @@
         "pageCount": "Page Count",
         "rating": "Rating",
         "publisher": "Publisher",
+        "communityRating": "Community Rating",
         "fileSize": "File Size",
         "readProgress": "Read Progress",
         "readStatus": "Read Status",

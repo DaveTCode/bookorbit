@@ -246,6 +246,8 @@ export type BookCard = {
   /** Fractional personal rating when present. Fall back to rating. */
   ratingExact?: number | null;
   readingProgress: number | null;
+  /** Highest score from any community provider, without rounding; null when none have rated the book. */
+  communityRating?: number | null;
   readStatus: UserBookStatus | null;
   addedAt: string;
   updatedAt: string | null;

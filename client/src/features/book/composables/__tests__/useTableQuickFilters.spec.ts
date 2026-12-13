@@ -129,6 +129,18 @@ describe('useTableQuickFilters', () => {
       expect(rule).toEqual({ type: 'rule', field: 'rating', operator: 'isEmpty' })
     })
 
+    it('filters the community column by provider score presence, not by personal stars', () => {
+      const { getQuickFilterOptions } = useTableQuickFilters('library')
+      expect(getQuickFilterOptions('communityRating').map(({ key }) => key)).toEqual(['present', 'missing'])
+      expect(buildQuickFilterRule('communityRating', 'missing')).toEqual({
+        type: 'rule',
+        field: 'communityRating',
+        provider: 'any',
+        operator: 'isEmpty',
+      })
+      expect(buildQuickFilterRule('communityRating', 'present')?.operator).toBe('isNotEmpty')
+    })
+
     it('returns metadataScore isEmpty rule for metadataScore+missing', () => {
       const rule = buildQuickFilterRule('metadataScore', 'missing')
       expect(rule).toEqual({ type: 'rule', field: 'metadataScore', operator: 'isEmpty' })

@@ -24,6 +24,7 @@ import type {
 } from '@bookorbit/types';
 import { DB } from '../../db';
 import { bookLastReadAtSql } from '../../db/book-last-read';
+import { communityScore } from '../../db/book-community-rating';
 import { seriesHasGapsSql } from '../../db/series-gaps-sql';
 import { isDateKey, resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 import { excludeAudioOnlyBooks } from '../../common/utils/audio-only-book-sql.utils';
@@ -1402,6 +1403,9 @@ export class BookQueryBuilder {
           break;
         case 'rating':
           parts.push(`rating ${D} NULLS LAST`);
+          break;
+        case 'communityRating':
+          parts.push(sql`${communityScore} ${sql.raw(D)} NULLS LAST`);
           break;
         case 'publisher':
           parts.push(`publisher ${D} NULLS LAST`);

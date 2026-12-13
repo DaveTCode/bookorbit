@@ -2,10 +2,14 @@ import type { BookCommunityRating, MetadataProviderInfo } from '@bookorbit/types
 import { formatNumber } from '@/i18n/formatters'
 import { getProviderLabel } from './metadata-fetch'
 
+export function highestCommunityRating(ratings: readonly BookCommunityRating[] | undefined): number | null {
+  return ratings?.length ? Math.max(...ratings.map(({ rating }) => rating)) : null
+}
+
 export function formatCommunityRatingValue(rating: number | null | undefined, count?: number | null): string {
   if (rating == null || !Number.isFinite(rating)) return ''
 
-  const ratingText = Number.isInteger(rating) ? rating.toFixed(0) : rating.toFixed(1)
+  const ratingText = formatNumber(rating)
   if (count == null || !Number.isFinite(count)) return `${ratingText} / 5`
 
   return `${ratingText} / 5 (${formatNumber(count)} ratings)`

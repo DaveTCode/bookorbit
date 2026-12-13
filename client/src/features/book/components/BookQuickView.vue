@@ -22,6 +22,8 @@ import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
 import PersonalRatingStars from './PersonalRatingStars.vue'
+import CommunityRatingBadge from './CommunityRatingBadge.vue'
+import { highestCommunityRating } from '../lib/community-rating'
 import { formatNumber } from '@/i18n/formatters'
 import { useI18n } from 'vue-i18n'
 import { primarySeriesUnit, primarySeriesVolumeIndex, seriesNameWithPosition } from '@/features/series/lib/series-unit-label'
@@ -39,6 +41,7 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const { detail, loading, fetch } = useBookDetail()
+const communityRating = computed(() => highestCommunityRating(detail.value?.communityRatings))
 
 const coverLoaded = ref(false)
 const coverFailed = ref(false)
@@ -267,6 +270,7 @@ function handleDelete() {
                   <PersonalRatingStars :rating="detail.ratingExact ?? detail.rating" :size="12" />
                   <span class="text-[10px] text-muted-foreground ml-1">{{ formatNumber(detail.ratingExact ?? detail.rating) }}/5</span>
                 </div>
+                <CommunityRatingBadge :rating="communityRating" class="mt-2 text-xs text-muted-foreground" />
               </div>
             </div>
           </div>

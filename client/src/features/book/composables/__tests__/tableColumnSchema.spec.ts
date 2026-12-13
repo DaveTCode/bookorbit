@@ -66,8 +66,11 @@ function makeBook(overrides: Partial<BookCard> = {}): BookCard {
 }
 
 describe('tableColumnSchema', () => {
-  it('exposes 27 total column definitions including the lock row', () => {
-    expect([LOCK_ROW_COLUMN_DEF, ...COLUMN_DEFS]).toHaveLength(27)
+  it('keeps community scores sortable and read-only independently of personal stars', () => {
+    const column = COLUMN_DEF_MAP.get('communityRating')
+    expect(column).toMatchObject({ isEditable: false, sortField: 'communityRating' })
+    expect(column?.accessor?.(makeBook({ rating: 1, communityRating: 4.73 }))).toBe(4.73)
+    expect(column?.accessor?.(makeBook({ rating: 5 }))).toBeNull()
   })
 
   it('builds a map entry for every column definition in COLUMN_DEFS', () => {
