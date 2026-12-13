@@ -107,9 +107,8 @@ function makeUser(overrides?: Partial<RequestUser>): RequestUser {
     avatarUrl: null,
     provisioningMethod: 'local',
     permissions: [],
-    ...overrides,
-
     contentFilters: EMPTY_CONTENT_FILTER_RULES,
+    ...overrides,
   };
 }
 
@@ -141,6 +140,7 @@ function makeService(
 ) {
   const bookRepo = {
     findCards: vi.fn(),
+    findLibraryTitleCards: vi.fn(),
     countWhere: vi.fn(),
     countBooksAndWorks: vi.fn(),
     countFormatFacets: vi.fn(),
@@ -3994,7 +3994,7 @@ describe('BookService', () => {
       const user = makeUser({ id: 42 });
       queryBuilder.buildWhere.mockReturnValue('WHERE' as never);
       queryBuilder.buildOrderBy.mockReturnValue(['ORDER'] as never);
-      bookRepo.findCards.mockResolvedValue({
+      bookRepo.findLibraryTitleCards.mockResolvedValue({
         rows: [
           {
             id: 10,
@@ -4025,8 +4025,8 @@ describe('BookService', () => {
       } as never);
 
       expect(libraryService.verifyAccess).toHaveBeenCalledWith(expect.objectContaining({ id: 42, isSuperuser: false }), 7);
-      expect(bookRepo.findCards).toHaveBeenCalledWith({
-        where: 'WHERE',
+      expect(bookRepo.findLibraryTitleCards).toHaveBeenCalledWith({
+        libraryId: 7,
         orderBy: ['ORDER'],
         limit: 5,
         offset: 5,
@@ -4310,11 +4310,11 @@ describe('BookService', () => {
       expect(bookRepo.findJumpBuckets).not.toHaveBeenCalled();
     });
 
-    it('queryForLibrary uses normal findCards when collapseSeries is false', async () => {
+    it('uses the title index for an explicit ascending title and an empty filter group', async () => {
       const { service, queryBuilder, bookRepo } = makeService();
       queryBuilder.buildWhere.mockReturnValue('WHERE' as never);
       queryBuilder.buildOrderBy.mockReturnValue(['ORDER'] as never);
-      bookRepo.findCards.mockResolvedValue({
+      bookRepo.findLibraryTitleCards.mockResolvedValue({
         rows: [],
         authorRows: [],
         fileRows: [],
@@ -4325,14 +4325,48 @@ describe('BookService', () => {
       });
 
       await service.queryForLibrary(makeUser(), 1, {
-        filter: null,
-        sort: [],
+        filter: { type: 'group', join: 'AND', rules: [] },
+        sort: [{ field: 'title', dir: 'asc' }],
         pagination: { page: 0, size: 10 },
         collapseSeries: false,
-      } as never);
+      });
 
       expect(bookRepo.findCardsCollapsed).not.toHaveBeenCalled();
-      expect(bookRepo.findCards).toHaveBeenCalled();
+      expect(bookRepo.findLibraryTitleCards).toHaveBeenCalledOnce();
+    });
+
+    it.each<Partial<BookQuery>>([
+      { q: 'atlas' },
+      { filter: { type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'title', operator: 'contains', value: 'Atlas' }] } },
+      { sort: [{ field: 'title', dir: 'desc' }] },
+      { sort: [{ field: 'addedAt', dir: 'asc' }] },
+      {
+        sort: [
+          { field: 'title', dir: 'asc' },
+          { field: 'publisher', dir: 'asc' },
+        ],
+      },
+      { collapseLinked: true },
+    ])('retains the generic library query for %j', async (override) => {
+      const { service, bookRepo } = makeService();
+      bookRepo.findCards.mockResolvedValue({ rows: [], authorRows: [], fileRows: [], genreRows: [], progressRows: [], total: 0 });
+      await service.queryForLibrary(makeUser(), 7, { sort: [], pagination: { page: 0, size: 2 }, ...override });
+      expect(bookRepo.findCards).toHaveBeenCalledOnce();
+      expect(bookRepo.findLibraryTitleCards).not.toHaveBeenCalled();
+    });
+
+    it('never uses the title index without library access or for a user with effective restrictions', async () => {
+      const { service, bookRepo, libraryService, queryBuilder } = makeService();
+      const query: BookQuery = { sort: [], pagination: { page: 0, size: 2 } };
+      libraryService.verifyAccess.mockRejectedValueOnce(new ForbiddenException());
+      await expect(service.queryForLibrary(makeUser(), 7, query)).rejects.toThrow(ForbiddenException);
+      expect(bookRepo.findCards).not.toHaveBeenCalled();
+      const contentFilters = { ...EMPTY_CONTENT_FILTER_RULES, excludeTagIds: [1], exemptRequestsFromUserId: 1 };
+      bookRepo.findCards.mockResolvedValue({ rows: [], authorRows: [], fileRows: [], genreRows: [], progressRows: [], total: 0 });
+      await service.queryForLibrary(makeUser({ contentFilters }), 7, query);
+      expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, expect.objectContaining({ contentFilters }));
+      expect(bookRepo.findCards).toHaveBeenCalledOnce();
+      expect(bookRepo.findLibraryTitleCards).not.toHaveBeenCalled();
     });
 
     it('queryForLibrary auto-disables collapse when a series filter is active', async () => {

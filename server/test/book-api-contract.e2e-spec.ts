@@ -5,12 +5,13 @@ import { readdir, rm, stat } from 'fs/promises';
 import { join } from 'path';
 
 import * as unzipper from 'unzipper';
-import { Permission } from '@bookorbit/types';
+import { Permission, type BooksPage } from '@bookorbit/types';
 
 import { appSettings } from '../src/db/schema/auth';
 import { bookCovers } from '../src/db/schema/book-covers';
 import { bookFiles, books } from '../src/db/schema/books';
-import { bookMetadata } from '../src/db/schema/metadata';
+import { bookMetadata, bookTags, tags } from '../src/db/schema/metadata';
+import { userBookRatings } from '../src/db/schema/reader';
 import { CoverSlotBackfillService } from '../src/modules/cover/cover-slot-backfill.service';
 
 import {
@@ -128,6 +129,70 @@ describe('Book API contract (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
   });
 
   describe('query and search', () => {
+    it('pages ordinary library cards across duplicate titles and the untitled tail', async () => {
+      const library = await createLibraryWithFolder(ctx, { name: `browse-${randomUUID()}` });
+      const reader = await createUserAndLogin(ctx);
+      await grantLibraryAccess(ctx, reader.userId, library.libraryId, 'viewer');
+      await grantLibraryAccess(ctx, reader.userId, hiddenLibrary.libraryId, 'viewer');
+      async function seed(title: string | null | undefined, status = 'present') {
+        const [row] = await ctx.db
+          .insert(books)
+          .values({
+            libraryId: library.libraryId,
+            libraryFolderId: library.libraryFolderId,
+            folderPath: join(library.folderPath, randomUUID()),
+            status,
+          })
+          .returning({ id: books.id });
+        if (title !== undefined) await ctx.db.insert(bookMetadata).values({ bookId: row.id, title });
+        return row.id;
+      }
+      const absent = await seed(undefined);
+      const duplicate1 = await seed('Duplicate', 'missing');
+      const untitled = await seed(null);
+      const duplicate2 = await seed('Duplicate');
+      const first = await seed('Alpha');
+      await seed('Aardvark', 'processing');
+      await ctx.db.insert(userBookRatings).values([
+        { userId: reader.userId, bookId: first, rating: 4 },
+        { userId: limitedUser.userId, bookId: first, rating: 1 },
+      ]);
+
+      for (const [page, ids] of [[first, duplicate1], [duplicate2, absent], [untitled], []].entries()) {
+        const response = await ctx.app.inject({
+          method: 'POST',
+          url: `/api/v1/libraries/${library.libraryId}/books`,
+          headers: authHeader(reader.accessToken),
+          payload: { pagination: { page, size: 2 } },
+        });
+        expect(response.statusCode, response.body).toBe(201);
+        const result = response.json<BooksPage>();
+        expect(result).toMatchObject({ total: 5, size: 2, page });
+        expect(result.items.map((card) => card.id)).toEqual(ids);
+        if (page === 0) expect(result.items[0].rating).toBe(4);
+      }
+      const [tag] = await ctx.db
+        .insert(tags)
+        .values({ name: `browse-${randomUUID()}` })
+        .returning();
+      await ctx.db.insert(bookTags).values({ bookId: duplicate2, tagId: tag.id });
+      const restrict = await ctx.app.inject({
+        method: 'PUT',
+        url: `/api/v1/users/${reader.userId}/content-filters`,
+        headers: authHeader(ctx.adminToken),
+        payload: { includeTagIds: [tag.id] },
+      });
+      expect(restrict.statusCode, restrict.body).toBe(204);
+      const restricted = await ctx.app.inject({
+        method: 'POST',
+        url: `/api/v1/libraries/${library.libraryId}/books`,
+        headers: authHeader(reader.accessToken),
+        payload: { pagination: { page: 0, size: 1 } },
+      });
+      expect(restricted.statusCode, restricted.body).toBe(201);
+      expect(restricted.json()).toMatchObject({ total: 1, items: [{ id: duplicate2 }] });
+    });
+
     it('returns scoped global and library query results with filters, sorting, and pagination', async () => {
       const filteredQuery = {
         filter: {
