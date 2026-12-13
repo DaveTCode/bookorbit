@@ -50,4 +50,21 @@ Only after that work:
 
 ## Eventual Lit-only rollout and rollback
 
-No rollout is automated. When separately authorized, back up Lit's database and persistent data, record its old app digest/config, inspect migration compatibility, and verify restore on an isolated copy. Change **only Lit's** `APP_IMAGE` to the approved digest, pull/recreate its app in the correct Compose project, and check health, login and a library read. Do not touch the other instance, shared services, worker images or upstream stack. To roll back, restore the previous digest and recreate Lit's app; if migrations are not backwards compatible, stop Lit and restore its matching backup before starting the old image. Never use a floating tag as a rollback target.
+No rollout is automated. Before a separately authorized rollout, record the digest of the image Lit is actually running, back up Lit's database and persistent data, inspect migration compatibility, and verify restore on an isolated copy.
+
+In the deployed `~/docker-compose.yml`, `lit-app` inherits its image from `books-app` through `<<: *bookorbit-app`. These services do not use `APP_IMAGE`. Add an explicit `image` key **only under the existing `services.lit-app` mapping**, alongside the merge key. Substitute the approved full digest and keep all other Lit settings:
+
+```yaml
+services:
+  lit-app:
+    <<: *bookorbit-app
+    image: ghcr.io/davetcode/lit@sha256:<approved-digest>
+```
+
+Leave `books-app` and the shared anchor untouched. Before pulling anything, compare the effective images before and after the edit: only `lit-app` may change. The following prints image references, not the rest of the resolved configuration:
+
+```sh
+docker compose -f ~/docker-compose.yml config --format json | jq -r '.services | to_entries[] | "\(.key) \(.value.image)"'
+```
+
+Then run `docker compose -f ~/docker-compose.yml pull lit-app` and `docker compose -f ~/docker-compose.yml up -d --no-deps lit-app`. Check Lit's health, login and a library read. To roll back, set **that same `lit-app.image` override** to the recorded known-good image and digest, not a floating tag or the current anchor value. If migrations are not backwards compatible, stop Lit and restore its matching backup before recreating `lit-app` with `--no-deps`.
