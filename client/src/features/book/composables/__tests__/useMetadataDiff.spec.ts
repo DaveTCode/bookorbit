@@ -305,7 +305,7 @@ describe('useMetadataDiff', () => {
       labelKey: 'book.detail.editMetadata.match.providerRating',
       labelParams: { provider: 'Hardcover' },
       bookValue: '',
-      candidateDisplay: '4.3 / 5 (12,345 ratings)',
+      candidateDisplay: '4.25 / 5 (12,345 ratings)',
       kind: 'fill',
     })
 

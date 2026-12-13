@@ -674,13 +674,13 @@ describe('DetailsTab cover surface', () => {
 
     // Scores are visible as text in the badges
     expect(wrapper.text()).toContain('4.8')
-    expect(wrapper.text()).toContain('4.3')
+    expect(wrapper.text()).toContain('4.25')
 
     // Full detail is in the title tooltip (not in visible text)
     const titledEls = wrapper.findAll('[title]')
     const tooltips = titledEls.map((el) => el.attributes('title') ?? '')
     expect(tooltips.some((t) => t.includes('4.8 / 5') && t.includes('104,451'))).toBe(true)
-    expect(tooltips.some((t) => t.includes('4.3 / 5') && t.includes('12,345'))).toBe(true)
+    expect(tooltips.some((t) => t.includes('4.25 / 5') && t.includes('12,345'))).toBe(true)
   })
 
   it('uses the configured Amazon domain for the book provider link', async () => {
