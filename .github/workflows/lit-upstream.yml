@@ -1,0 +1,33 @@
+name: Lit upstream releases
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: lit-upstream
+  cancel-in-progress: false
+
+permissions: {}
+jobs:
+  sync:
+    if: github.repository == 'DaveTCode/bookorbit' && github.ref == 'refs/heads/lit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write # Explicitly dispatch read-only CI on a bot-created head.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check official releases and prepare the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          node .github/lit/sync.mjs --apply

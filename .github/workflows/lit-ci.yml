@@ -1,0 +1,26 @@
+name: Lit CI
+
+on:
+  pull_request:
+    branches: [lit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lit verification
+    if: github.repository == 'DaveTCode/bookorbit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test .github/lit/sync.test.mjs
+      - uses: ./.github/actions/setup-node-pnpm
+        with:
+          cache: "false"
+      - run: pnpm --filter @bookorbit/types build
+      - run: pnpm verify

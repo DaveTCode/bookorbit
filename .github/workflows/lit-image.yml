@@ -1,0 +1,93 @@
+name: Lit image
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full reviewed lit commit to publish (must match the dispatch)
+        type: string
+        required: true
+      version:
+        description: Fork version (X.Y.Z), not an upstream release tag
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: lit-image-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DaveTCode/bookorbit' && github.ref == 'refs/heads/lit'
+    environment: lit-publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/davetcode/lit
+    steps:
+      - name: Require licensing approval for this exact revision
+        id: gate
+        env:
+          APPROVED_SHA: ${{ vars.LIT_APPROVED_SOURCE_SHA }}
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$APPROVED_SHA" != "$GITHUB_SHA" || "$REQUESTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::This revision has no matching publication approval. See docs/LIT_FORK.md."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
+            echo "::error::Expected a numeric fork version X.Y.Z."
+            exit 1
+          fi
+          echo "tag=lit-${VERSION}-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to replace an existing image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          registry_token=$(curl --fail --silent --show-error --user "$GITHUB_ACTOR:$GH_TOKEN" \
+            'https://ghcr.io/token?service=ghcr.io&scope=repository:davetcode/lit:pull,push' | jq -er '.token | select(length > 0)')
+          status=$(curl --silent --show-error -o "$RUNNER_TEMP/registry-response" -w '%{http_code}' \
+            -H "Authorization: Bearer $registry_token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/davetcode/lit/manifests/$TAG")
+          if [[ "$status" != 404 ]] || ! jq -e 'any(.errors[]; .code == "MANIFEST_UNKNOWN" or .code == "NAME_UNKNOWN")' "$RUNNER_TEMP/registry-response" >/dev/null; then
+            echo "::error::Expected a missing manifest; registry returned $status. Do not retry until you inspect the tag."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.gate.outputs.tag }}
+          build-args: APP_VERSION=${{ steps.gate.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/DaveTCode/bookorbit
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.gate.outputs.tag }}
+      - name: Record immutable deployment reference
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: echo "\`$IMAGE@$DIGEST\` built from \`$GITHUB_SHA\`. No deployment performed." >> "$GITHUB_STEP_SUMMARY"

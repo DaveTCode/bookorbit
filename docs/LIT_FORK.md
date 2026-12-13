@@ -1,0 +1,53 @@
+# Operating the Lit fork
+
+**2026-12-13:** fork maintenance only. `lit` starts at the official BookOrbit `v3.12.0` commit `48148657b81194c82f5368d5b78a68339d5014cb`. No application, branding, database, image or deployment change is part of this setup. `lit` is the integration and default branch. Leave `main` as an untouched upstream mirror; never open a fork update against the parent.
+
+## Remotes and readiness
+
+In a new clone of `https://github.com/DaveTCode/bookorbit.git`, run:
+
+```sh
+git remote add --no-tags upstream https://github.com/bookorbit/bookorbit.git
+git remote set-url --push upstream https://upstream.invalid/push-disabled
+git config remote.pushDefault origin
+git fetch --no-tags upstream
+git remote -v
+```
+
+`origin` must fetch and push **only** to `DaveTCode/bookorbit`; `upstream` tracks all parent branches but has no usable push URL. These settings are local to the clone (shared by its worktrees). Official stable releases are published **tags on main**, not a `release` branch. Sync does not push, replace or depend on fork tags.
+
+On GitHub: enable Actions and Issues on the fork, allow Actions to create pull requests, keep the default token read-only, allow merge commits, and leave auto-merge off. Restrict changes to `lit` to trusted maintainers. Do not push to, open PRs against, or dispatch inherited workflows on `main` or historical tags: those refs intentionally still contain upstream's automation.
+
+Only `lit-upstream.yml`, `lit-ci.yml` and `lit-image.yml` are active on `lit`. Original workflows (including CI's PR image publisher, release, container images, Crowdin, charts, labeler, stale and scheduled E2E) and Dependabot version updates are archived in `.github/upstream/`. New active workflows or sync policy changes in a release require human review. Keep repository security alerts separate from version-update PRs.
+
+Run `node --test .github/lit/sync.test.mjs` for offline Git fixtures. With Git 2.38+, Node and authenticated `gh`, run `node .github/lit/sync.mjs --preview` for the live decision. Preview updates only local fetch refs, never GitHub or the worktree. At setup it must print `No update: verified integrated upstream v3.12.0` with the full SHA above. After enabling Actions, run **Lit upstream releases** on `lit` and confirm the same result and no new branch, issue, PR or image.
+
+## Taking an upstream release
+
+At 05:23 UTC daily, or on manual dispatch, sync reads the parent's paginated published releases, filters stable numeric `vX.Y.Z`, and fetches parent tag objects into `refs/lit-upstream/tags/*`, not `refs/tags/*`. It verifies the pinned floor, peels tags to commits, and checks upstream main and fork ancestry. A newer `main` commit on its own is never a candidate.
+
+The oldest eligible version above the highest integrated stable release is proposed first. A clean merge gets one `sync/upstream-vX.Y.Z` branch and one PR **into `lit`**. A retry can recover a matching orphaned branch but cannot overwrite an existing one. The sync token explicitly dispatches **Lit CI** on the PR head, because its own push/PR events do not reliably start checks. An existing run is not retried daily; rerun failed/cancelled checks deliberately. Review the diff, migrations, notices and archived workflow changes. Require **Lit verification** green on the exact candidate SHA. If `lit` advanced, review/check the updated merge result before approval.
+
+**Create a merge commit. Do not squash, rebase or cherry-pick the update.** Tag ancestry is how the next run recognizes acceptance. Delete the temporary branch after merging. Dispatch sync again to pick up the next release immediately. Closing an unmerged PR intentionally defers that version; a later cumulative release can still include its changes.
+
+For a conflict, divergent release, unexpected active automation, or occupied branch, sync files one fork issue with the tag, SHA and reason. An open issue holds the queue without repeated write attempts; closing it without integrating defers that version. To resolve:
+
+1. Fetch `origin/lit` and the **named upstream tag** without importing it as a local tag: `git fetch --no-tags upstream refs/tags/vX.Y.Z`. Check `git rev-parse 'FETCH_HEAD^{commit}'` against the issue SHA and inspect the release. Never resolve a tag mismatch by replacing a fork tag.
+2. Inspect any existing `origin/sync/upstream-vX.Y.Z` and PR first. Use a fresh worktree/branch based on `origin/lit` if occupied; never reset or force-push someone else's branch. Merge the **verified SHA** using `git merge --no-ff <sha>`, resolve conflicts and preserve fork policy. Put new inherited automation in `.github/upstream/` rather than activating it.
+3. Push only the reviewed branch to `origin`, open or update the fork PR against `lit`, and finish the human review above. If a bot PR lacks checks, inspect the head's workflows and dispatch `gh workflow run lit-ci.yml -R DaveTCode/bookorbit --ref <candidate-branch>`; verify the run SHA matches the PR. Close the conflict issue after merging. For ambiguous failures, inspect live branch, PR, issue and CI state before retrying.
+
+## Image publication is locked
+
+For a private local build, use `docker build --build-arg APP_VERSION=local -t lit:local .`. This does not publish. **Do not distribute a modified build or make it available to remote users until its licensing requirements are met.** Preserve [LICENSE](../LICENSE), [NOTICE](../NOTICE), [ADDITIONAL_TERMS.md](../ADDITIONAL_TERMS.md), applicable third-party notices and dated modification notices.
+
+Before approving any exact revision, verify distinct primary branding (no BookOrbit name/logo as the fork identity), the required non-official-version statement and relevant modification date. As a non-admin user, open About/Legal in every interactive UI and verify the full required attribution, linked **Powered by BookOrbit**, license, no-warranty and redistribution notices. Verify a free, working offer there for the **complete Corresponding Source of the exact running build**, including build scripts and fork changes, not merely upstream or a moving branch. Keep that source available. A commit link, image label or this runbook alone does not satisfy the UI obligations.
+
+Only after that work:
+
+1. Configure the GitHub environment `lit-publication`, restrict its deployment branch to `lit`, and require a reviewer (prevent self-review where feasible). This environment gates GHCR publication, not a VM deployment. Leave the environment variable `LIT_APPROVED_SOURCE_SHA` **unset today**; never define it at repo/org scope. Later, set it only to the full commit a maintainer verified. Clear it after publication.
+2. Run **Lit image** manually from `lit`, supplying the same full SHA and a fork version `X.Y.Z`. It requires the dispatch SHA, entered SHA and approval variable to agree before registry access. It builds the existing Dockerfile for amd64/arm64 and uses only the job token to publish `ghcr.io/davetcode/lit:lit-X.Y.Z-<full-sha>`. Allow the repository Actions access to its own GHCR package. There is no `latest`, moving branch tag, release creation, PR publisher, worker publisher or deployment.
+3. Record the `ghcr.io/davetcode/lit@sha256:...` from the run summary with the commit, source offer and previous known-good digest. This workflow serializes publishers and refuses any existing tag or indeterminate registry response. Restrict other package writers: registry tags are not intrinsically immutable; the **digest** is.
+
+## Eventual Lit-only rollout and rollback
+
+No rollout is automated. When separately authorized, back up Lit's database and persistent data, record its old app digest/config, inspect migration compatibility, and verify restore on an isolated copy. Change **only Lit's** `APP_IMAGE` to the approved digest, pull/recreate its app in the correct Compose project, and check health, login and a library read. Do not touch the other instance, shared services, worker images or upstream stack. To roll back, restore the previous digest and recreate Lit's app; if migrations are not backwards compatible, stop Lit and restore its matching backup before starting the old image. Never use a floating tag as a rollback target.
