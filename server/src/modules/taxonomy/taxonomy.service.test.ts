@@ -64,6 +64,25 @@ describe('TaxonomyService', () => {
       expect(repo.findPage).toHaveBeenCalledWith(expect.objectContaining({ visibility: expect.objectContaining({ libraryIds: [2] }) }));
     });
 
+    it.each(['genre', 'tag'] as const)('reuses the unfiltered %s total even past the last page', async (kind) => {
+      const { service, repo } = makeService();
+      const other = kind === 'tag' ? 'genre' : 'tag';
+      repo.findPage.mockResolvedValue({ items: [], total: 6 });
+      repo.countVisible.mockResolvedValue(13);
+
+      const result = await service.findPage(kind, reqUser(), { page: 10, libraryId: 2, q: '  ' });
+
+      expect(result.totals).toEqual({ [kind]: 6, [other]: 13 });
+      expect(repo.countVisible.mock.calls).toEqual([[other, { libraryIds: [2], contentFilters: EMPTY_CONTENT_FILTER_RULES }]]);
+    });
+
+    it('keeps both whole-library totals when the tag search finds nothing', async () => {
+      const { service, repo } = makeService();
+      repo.countVisible.mockImplementation((kind: string) => Promise.resolve(kind === 'tag' ? 11 : 4));
+      const result = await service.findPage('tag', reqUser(), { q: 'absent' });
+      expect(result).toMatchObject({ items: [], total: 0, totals: { genre: 4, tag: 11 } });
+    });
+
     it('answers empty for a library the viewer cannot open, without querying', async () => {
       const { service, repo } = makeService();
 
