@@ -57,6 +57,7 @@ import {
   customSortFieldIds,
   hasCollectionScopedSort,
   isAudioFormat,
+  isContentFilterEmpty,
   isMetadataProviderKeySyntax,
   isSortField,
   jumpRailStrategyForSort,
@@ -1251,6 +1252,34 @@ export class BookService {
   async queryForLibrary(user: RequestUser, libraryId: number, query: BookQuery): Promise<BooksPage> {
     this.assertPaginationWindow(query.pagination.page, query.pagination.size);
     await this.libraryService.verifyAccess(user, libraryId);
+    const contentFilters = this.isSuperuser(user) ? undefined : user.contentFilters;
+    const titleAscending = query.sort.length === 0 || (query.sort.length === 1 && query.sort[0].field === 'title' && query.sort[0].dir === 'asc');
+    if (
+      titleAscending &&
+      !query.q?.trim() &&
+      !query.filter?.rules.length &&
+      !query.collapseSeries &&
+      !query.collapseLinked &&
+      (!contentFilters || isContentFilterEmpty(contentFilters))
+    ) {
+      const start = Date.now();
+      const { page, size } = query.pagination;
+      const cardPage = await this.bookRepo.findLibraryTitleCards({
+        libraryId,
+        userId: user.id,
+        limit: size,
+        offset: page * size,
+        orderBy: this.queryBuilder.buildOrderBy(query.sort),
+      });
+      const items = await this.assemblePageCards(cardPage, user);
+      const durationMs = Date.now() - start;
+      if (durationMs >= 500) {
+        this.logger.warn(
+          `[book.list_query] [end] userId=${user.id} libraryId=${libraryId} page=${page} size=${size} resultCount=${items.length} durationMs=${durationMs} - slow title browse`,
+        );
+      }
+      return { items, total: cardPage.total, page, size };
+    }
     const timeZone = this.resolveUserTimeZone(user);
     const where = this.queryBuilder.buildWhere(query.filter, {
       accessibleLibraryIds: [libraryId],
@@ -1258,7 +1287,7 @@ export class BookService {
       userId: user.id,
       q: query.q,
       timeZone,
-      contentFilters: this.isSuperuser(user) ? undefined : user.contentFilters,
+      contentFilters,
     });
     return this.executeBooksQuery(user.id, where, query, { viewer: user });
   }
@@ -1445,25 +1474,9 @@ export class BookService {
     } else {
       cardPage = await this.bookRepo.findCards(cardQuery);
     }
-    const { rows, authorRows, fileRows, genreRows, tagRows, progressRows, statusRows, narratorRows, seriesMembershipRows, total } = cardPage;
-    const bookIds = rows.map((r) => r.id);
-    const customMetadataRows = await this.customMetadataService.getCardValues(bookIds);
-    const cards = assembleBookCards(
-      rows,
-      authorRows,
-      fileRows,
-      genreRows,
-      progressRows,
-      statusRows,
-      narratorRows,
-      tagRows,
-      seriesMembershipRows,
-      customMetadataRows,
-    );
-    await this.coverStore.enrichCardFaces(cards);
-    await this.attachCardLinks(cards, options?.viewer);
+    const { total } = cardPage;
     const result: BooksPage = {
-      items: cards,
+      items: await this.assemblePageCards(cardPage, options?.viewer),
       total,
       page,
       size,
@@ -1477,6 +1490,26 @@ export class BookService {
       );
     }
     return result;
+  }
+
+  private async assemblePageCards(cardPage: Awaited<ReturnType<BookRepository['findCards']>>, viewer?: RequestUser): Promise<BookCard[]> {
+    const { rows, authorRows, fileRows, genreRows, tagRows, progressRows, statusRows, narratorRows, seriesMembershipRows } = cardPage;
+    const customMetadataRows = await this.customMetadataService.getCardValues(rows.map((r) => r.id));
+    const cards = assembleBookCards(
+      rows,
+      authorRows,
+      fileRows,
+      genreRows,
+      progressRows,
+      statusRows,
+      narratorRows,
+      tagRows,
+      seriesMembershipRows,
+      customMetadataRows,
+    );
+    await this.coverStore.enrichCardFaces(cards);
+    await this.attachCardLinks(cards, viewer);
+    return cards;
   }
 
   /**

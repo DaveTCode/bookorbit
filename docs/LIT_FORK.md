@@ -38,6 +38,8 @@ For a conflict, divergent release, unexpected active automation, or occupied bra
 
 ## Image publication is locked
 
+The 2026-12-13 Lit browse candidate is for private operator-only testing of the web UI. Build from a clean Git archive with `APP_VERSION=lit-browse-test-<full-commit-SHA>` and keep that exact source commit available on `DaveTCode/bookorbit`. Open About from the signed-in sidebar or Legal notices on the login screen and check the archive for the running revision. An unversioned local build does not offer exact source and must stay local. This candidate does not approve any public release or other client surface.
+
 For a private local build, use `docker build --build-arg APP_VERSION=local -t lit:local .`. This does not publish. **Do not distribute a modified build or make it available to remote users until its licensing requirements are met.** Preserve [LICENSE](../LICENSE), [NOTICE](../NOTICE), [ADDITIONAL_TERMS.md](../ADDITIONAL_TERMS.md), applicable third-party notices and dated modification notices.
 
 Before approving any exact revision, verify distinct primary branding (no BookOrbit name/logo as the fork identity), the required non-official-version statement and relevant modification date. As a non-admin user, open About/Legal in every interactive UI and verify the full required attribution, linked **Powered by BookOrbit**, license, no-warranty and redistribution notices. Verify a free, working offer there for the **complete Corresponding Source of the exact running build**, including build scripts and fork changes, not merely upstream or a moving branch. Keep that source available. A commit link, image label or this runbook alone does not satisfy the UI obligations.

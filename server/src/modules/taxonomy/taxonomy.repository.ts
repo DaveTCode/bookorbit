@@ -3,9 +3,17 @@ import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import type { ContentFilterRules, TaxonomyIndexSort, TaxonomyKind, TaxonomyLibraryCount, TaxonomyName } from '@bookorbit/types';
+import {
+  isContentFilterEmpty,
+  type ContentFilterRules,
+  type TaxonomyIndexSort,
+  type TaxonomyKind,
+  type TaxonomyLibraryCount,
+  type TaxonomyName,
+} from '@bookorbit/types';
 import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
+import { parsePgTimestamptz } from '../../common/utils/pg-timestamp.utils';
 import { DB } from '../../db';
 import { workCountSql } from '../../db/book-work-key';
 import * as schema from '../../db/schema';
@@ -34,6 +42,21 @@ export interface TaxonomyVisibility {
   contentFilters?: ContentFilterRules;
 }
 
+function unrestrictedLibrary({ libraryIds, contentFilters }: TaxonomyVisibility): number | undefined {
+  return libraryIds.length === 1 && (!contentFilters || isContentFilterEmpty(contentFilters)) ? libraryIds[0] : undefined;
+}
+
+interface PageParams {
+  kind: TaxonomyKind;
+  visibility: TaxonomyVisibility;
+  userId: number;
+  q?: string;
+  page: number;
+  size: number;
+  sort: TaxonomyIndexSort;
+  order: 'asc' | 'desc';
+}
+
 export interface TaxonomySummaryRow {
   id: number;
   name: string;
@@ -44,6 +67,8 @@ export interface TaxonomySummaryRow {
   lastAddedAt: string | null;
 }
 
+type RankedPageRow = Omit<TaxonomySummaryRow, 'lastAddedAt'> & { lastAddedAt: string | Date | null; total: number };
+
 export interface TaxonomyEntry {
   id: number;
   name: string;
@@ -53,16 +78,69 @@ export interface TaxonomyEntry {
 export class TaxonomyRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async findPage(params: {
-    kind: TaxonomyKind;
-    visibility: TaxonomyVisibility;
-    userId: number;
-    q?: string;
-    page: number;
-    size: number;
-    sort: TaxonomyIndexSort;
-    order: 'asc' | 'desc';
-  }): Promise<{ items: TaxonomySummaryRow[]; total: number }> {
+  async findPage(params: PageParams): Promise<{ items: TaxonomySummaryRow[]; total: number }> {
+    const libraryId = unrestrictedLibrary(params.visibility);
+    const rows =
+      libraryId !== undefined && !params.q && params.sort === 'bookCount' && params.order === 'desc'
+        ? await this.findRankedPageRows(params, libraryId)
+        : await this.findGeneralPageRows(params);
+
+    if (rows.length === 0) {
+      const totalPastEnd = params.page > 0 ? await this.countVisible(params.kind, params.visibility, params.q) : 0;
+      return { items: [], total: totalPastEnd };
+    }
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        bookCount: row.bookCount,
+        readCount: row.readCount,
+        readingCount: row.readingCount,
+        libraryCount: row.libraryCount,
+        lastAddedAt: row.lastAddedAt ? parsePgTimestamptz(row.lastAddedAt).toISOString() : null,
+      })),
+      total: rows[0].total,
+    };
+  }
+
+  private async findRankedPageRows({ kind, page, size, userId }: PageParams, libraryId: number) {
+    const t = KIND_TABLES[kind];
+    const offset = page * size;
+    // Both junctions are unique per (book, name). Keep the entire cutoff count tie until names can break it.
+    const result = await this.db.execute<RankedPageRow>(sql`
+      with counts as materialized (
+        select ${t.entityId} as id, count(*)::int as n, max(${books.addedAt}) as newest
+        from ${t.junction} join ${books} on ${books.id} = ${t.bookId}
+        where ${books.libraryId} = ${libraryId}
+        group by ${t.entityId}
+      ), candidates as materialized (
+        select * from counts order by n desc fetch first (${offset + size}) rows with ties
+      ), page as materialized (
+        select c.id, ${t.entity.name} as name, c.n, c.newest, ${this.nameKey(t)} as name_key
+        from candidates c join ${t.entity} on ${t.entity.id} = c.id
+        order by c.n desc, name_key limit ${size} offset ${offset}
+      ), user_counts as materialized (
+        select ${t.entityId} as id,
+          count(*) filter (where ${userBookStatus.status} = 'read')::int as n_read,
+          count(*) filter (where ${userBookStatus.status} in ('reading', 'rereading'))::int as n_reading
+        from ${userBookStatus}
+        join ${books} on ${books.id} = ${userBookStatus.bookId} and ${books.libraryId} = ${libraryId}
+        join ${t.junction} on ${t.bookId} = ${books.id}
+        where ${userBookStatus.userId} = ${userId} and ${userBookStatus.status} in ('read', 'reading', 'rereading')
+          and ${t.entityId} in (select id from page)
+        group by ${t.entityId}
+      )
+      select p.id, p.name, p.n as "bookCount", coalesce(u.n_read, 0) as "readCount",
+        coalesce(u.n_reading, 0) as "readingCount", 1 as "libraryCount", p.newest as "lastAddedAt",
+        (select count(*)::int from counts) as total
+      from page p left join user_counts u on u.id = p.id
+      order by p.n desc, p.name_key
+    `);
+    return result.rows;
+  }
+
+  private findGeneralPageRows(params: PageParams) {
     const t = KIND_TABLES[params.kind];
     const conditions = this.visibilityClauses(params.visibility);
     if (params.q) conditions.push(accentInsensitiveIlike(t.entity.name, buildSearchPattern(params.q)));
@@ -75,7 +153,7 @@ export class TaxonomyRepository {
     // count(*) over () runs after grouping, so it counts names rather than books.
     const total = sql<number>`(count(*) over ())::int`;
 
-    const rows = await this.db
+    return this.db
       .select({
         id: t.entity.id,
         name: t.entity.name,
@@ -95,40 +173,32 @@ export class TaxonomyRepository {
       .orderBy(...this.sortExpression(t, params.sort, params.order, { bookCount, readCount, libraryCount, lastAddedAt }))
       .limit(params.size)
       .offset(params.page * params.size);
-
-    if (rows.length === 0) {
-      const totalPastEnd = params.page > 0 ? await this.countVisible(params.kind, params.visibility, params.q) : 0;
-      return { items: [], total: totalPastEnd };
-    }
-
-    return {
-      items: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        bookCount: row.bookCount,
-        readCount: row.readCount,
-        readingCount: row.readingCount,
-        libraryCount: row.libraryCount,
-        lastAddedAt: row.lastAddedAt ? new Date(row.lastAddedAt).toISOString() : null,
-      })),
-      total: rows[0].total,
-    };
   }
 
   async countVisible(kind: TaxonomyKind, visibility: TaxonomyVisibility, q?: string): Promise<number> {
     if (visibility.libraryIds.length === 0) return 0;
     const t = KIND_TABLES[kind];
     const conditions = this.visibilityClauses(visibility);
-    const query = this.db
-      .select({ total: sql<number>`count(distinct ${t.entityId})::int` })
-      .from(t.junction)
-      .innerJoin(books, eq(books.id, t.bookId))
-      .$dynamic();
+    const count = sql<number>`count(distinct ${t.entityId})::int`;
+    const query = this.db.select({ total: count }).from(t.junction).innerJoin(books, eq(books.id, t.bookId)).$dynamic();
     if (q) {
       query.innerJoin(t.entity, eq(t.entity.id, t.entityId));
       conditions.push(accentInsensitiveIlike(t.entity.name, buildSearchPattern(q)));
     }
-    const [row] = await query.where(and(...conditions));
+    const scoped = query.where(and(...conditions));
+    const libraryId = unrestrictedLibrary(visibility);
+    if (!q && libraryId !== undefined) {
+      // Check the whole catalog in the same snapshot as the count. One visible library need not be the only library.
+      const result = await this.db.execute<{ total: number }>(sql`
+        select case when exists (select 1 from ${libraries} where ${libraries.id} = ${libraryId})
+          and not exists (select 1 from ${libraries} where ${libraries.id} <> ${libraryId})
+          then (select ${count} from ${t.junction})
+          else (${scoped})
+        end as total
+      `);
+      return result.rows[0].total;
+    }
+    const [row] = await scoped;
     return Number(row?.total ?? 0);
   }
 

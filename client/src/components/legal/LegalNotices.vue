@@ -8,6 +8,9 @@ const { t } = useI18n()
 const { open, closeLegalNotices, handleOpenChange } = useLegalNotices()
 
 const PROJECT_URL = 'https://github.com/bookorbit/bookorbit'
+const FORK_URL = 'https://github.com/DaveTCode/bookorbit'
+const revision = import.meta.env.VITE_LIT_VERSION?.match(/-([0-9a-f]{40})$/)?.[1]
+const sourceUrl = revision ? `${FORK_URL}/archive/${revision}.tar.gz` : FORK_URL
 const LICENSE_URL = `${PROJECT_URL}/blob/main/LICENSE`
 const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
 </script>
@@ -40,6 +43,7 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
         </div>
 
         <div class="mt-6 space-y-4 text-sm">
+          <p class="font-semibold text-foreground">This is a modified version of BookOrbit and is not an official BookOrbit release. (2026-12-13)</p>
           <a
             :href="PROJECT_URL"
             target="_blank"
@@ -54,13 +58,14 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
             <p>{{ t('components.legalNotices.originalDevelopment') }}</p>
             <p>{{ t('components.legalNotices.copyright') }}</p>
             <p>{{ t('components.legalNotices.contributors') }}</p>
+            <p>Original project: {{ PROJECT_URL }}</p>
           </div>
 
           <p class="text-foreground">{{ t('components.legalNotices.licenseSummary') }}</p>
 
           <div class="grid gap-2 sm:grid-cols-3">
             <a
-              :href="PROJECT_URL"
+              :href="sourceUrl"
               target="_blank"
               rel="noopener noreferrer"
               class="inline-flex items-center justify-center gap-1.5 rounded-md border border-border px-3 py-2 font-medium text-foreground outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"

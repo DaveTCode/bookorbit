@@ -581,11 +581,8 @@ export class BookRepository {
     return this.db.transaction((tx) => callback(tx));
   }
 
-  async findCards(opts: { where: SQL | undefined; orderBy: SQL[]; limit: number; offset: number; userId: number }) {
-    const { where, orderBy, limit, offset, userId } = opts;
-    const visibleWhere = this.visibleWhere(where);
-
-    const rows = await this.db
+  private selectCardRows(userId: number, total: SQL<number>) {
+    return this.db
       .select({
         id: books.id,
         libraryId: books.libraryId,
@@ -617,12 +614,35 @@ export class BookRepository {
         hardcoverId: bookMetadata.hardcoverId,
         hardcoverEditionId: bookMetadata.hardcoverEditionId,
         metadataScore: bookMetadata.metadataScore,
-        _total: sql<number>`count(*) over()`.as('_total'),
+        _total: total.as('_total'),
       })
       .from(books)
       .innerJoin(libraries, eq(libraries.id, books.libraryId))
+      .leftJoin(userBookRatings, and(eq(userBookRatings.bookId, books.id), eq(userBookRatings.userId, userId)));
+  }
+
+  async findLibraryTitleCards(opts: { libraryId: number; orderBy: SQL[]; limit: number; offset: number; userId: number }) {
+    const { libraryId, limit, offset, userId } = opts;
+    const where = eq(books.libraryId, libraryId);
+    const visibleWhere = this.visibleWhere(where);
+    const total = sql<number>`(SELECT count(*) FROM ${books} WHERE ${visibleWhere})`;
+    const rows = await this.selectCardRows(userId, total)
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .where(and(visibleWhere, isNotNull(bookMetadata.title)))
+      .orderBy(sql`${bookMetadata.title} ASC NULLS LAST`, asc(bookMetadata.bookId))
+      .limit(limit)
+      .offset(offset);
+
+    // Missing metadata and NULL titles sort together by books.id after every titled row.
+    if (rows.length < limit) return this.findCards({ ...opts, where });
+    return this.enrichCardPage(rows, userId, Number(rows[0]._total));
+  }
+
+  async findCards(opts: { where: SQL | undefined; orderBy: SQL[]; limit: number; offset: number; userId: number }) {
+    const { where, orderBy, limit, offset, userId } = opts;
+    const visibleWhere = this.visibleWhere(where);
+    const rows = await this.selectCardRows(userId, sql<number>`count(*) over()`)
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
-      .leftJoin(userBookRatings, and(eq(userBookRatings.bookId, books.id), eq(userBookRatings.userId, userId)))
       .leftJoin(bookLastReadRowsSql(userId), bookLastReadOnSql(books.id))
       .leftJoin(communityScoreRows, communityScoreOn(books.id))
       .where(visibleWhere)
@@ -631,11 +651,11 @@ export class BookRepository {
       .offset(offset);
 
     const total = rows.length > 0 ? rows[0]._total : await this.countWhere(visibleWhere);
+    return this.enrichCardPage(rows, userId, Number(total));
+  }
 
-    const bookRefs = rows.map((r) => ({ id: r.id, primaryFileId: r.primaryFileId ?? null }));
-    const enrichment = await this.enrichBookIds(bookRefs, userId);
-
-    return { rows, ...enrichment, total: Number(total) };
+  private async enrichCardPage<T extends { id: number; primaryFileId: number | null }>(rows: T[], userId: number, total: number) {
+    return { rows, ...(await this.enrichBookIds(rows, userId)), total };
   }
 
   /**

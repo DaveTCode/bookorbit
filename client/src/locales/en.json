@@ -13268,9 +13268,9 @@
       "collectionsEmptyHint": "Collections group books you pick by hand."
     },
     "legalNotices": {
-      "about": "About BookOrbit",
+      "about": "About Lit",
       "trigger": "Legal notices",
-      "title": "About BookOrbit",
+      "title": "About Lit",
       "description": "BookOrbit attribution, licensing, and source code.",
       "poweredBy": "Powered by BookOrbit",
       "originalDevelopment": "This software contains material originally developed as BookOrbit.",

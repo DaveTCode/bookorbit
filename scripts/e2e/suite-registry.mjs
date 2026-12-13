@@ -497,6 +497,23 @@ export const E2E_SUITES = Object.freeze({
       ...SHARED_DB_AND_HELPER_PATHS,
     ],
   },
+  "taxonomy-page": {
+    id: "taxonomy-page",
+    name: "Taxonomy Pages",
+    timeout: 30,
+    lane: "full",
+    description: "PostgreSQL parity for ranked taxonomy pages and visibility-scoped totals",
+    vitestTarget: "test/taxonomy-page.e2e-spec.ts",
+    junitOutput: `${TEST_RESULTS_DIR}/taxonomy-page-e2e-junit.xml`,
+    prepareDedicatedDatabase: true,
+    useDedicatedDatabase: true,
+    changedPaths: [
+      "server/src/modules/taxonomy/**",
+      "server/src/common/utils/content-filter-sql.utils.ts",
+      "server/test/taxonomy-page.e2e-spec.ts",
+      ...SHARED_DB_AND_HELPER_PATHS,
+    ],
+  },
   "catalog-visibility": {
     id: "catalog-visibility",
     name: "Catalog Visibility",
