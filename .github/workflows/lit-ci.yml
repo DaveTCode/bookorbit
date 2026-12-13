@@ -23,4 +23,9 @@ jobs:
         with:
           cache: "false"
       - run: pnpm --filter @bookorbit/types build
-      - run: pnpm verify
+      - name: Verify with the archived Crowdin workflow as a test fixture
+        run: |
+          fixture=.github/workflows/crowdin-translations.yml
+          ln -T .github/upstream/workflows/crowdin-translations.yml "$fixture"
+          trap 'rm -f -- "$fixture"' EXIT
+          pnpm verify
