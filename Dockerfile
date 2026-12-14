@@ -1,10 +1,7 @@
 ARG NODE_IMAGE=node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
 
-FROM ${NODE_IMAGE} AS base
-RUN npm install -g pnpm@12.23.0
-
-# Stage 1: Build client
-FROM base AS client-builder
+# Only static assets leave this stage. Run Vite's native tools on the builder CPU, not under emulation.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS client-builder
 WORKDIR /app
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
@@ -12,6 +9,7 @@ COPY patches/ ./patches/
 COPY packages/types/package.json ./packages/types/
 COPY client/package.json ./client/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    npm install -g "$(node -p 'require("./package.json").packageManager')" && \
     pnpm install --filter client... --frozen-lockfile
 
 COPY packages/ ./packages/
@@ -29,7 +27,7 @@ ARG APP_VERSION=dev
 RUN VITE_LIT_VERSION="${APP_VERSION}" pnpm --config.verify-deps-before-run=false --filter client run build-only
 
 # Stage 2: Build server + create deploy bundle
-FROM base AS server-builder
+FROM ${NODE_IMAGE} AS server-builder
 WORKDIR /app
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
@@ -37,6 +35,7 @@ COPY patches/ ./patches/
 COPY packages/types/package.json ./packages/types/
 COPY server/package.json ./server/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    npm install -g "$(node -p 'require("./package.json").packageManager')" && \
     pnpm install --filter server... --frozen-lockfile
 
 COPY packages/ ./packages/
