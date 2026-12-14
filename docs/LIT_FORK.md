@@ -2,6 +2,8 @@
 
 **2026-12-13:** fork maintenance only. `lit` starts at the official BookOrbit `v3.12.0` commit `48148657b81194c82f5368d5b78a68339d5014cb`. No application, branding, database, image or deployment change is part of this setup. `lit` is the integration and default branch. Leave `main` as an untouched upstream mirror; never open a fork update against the parent.
 
+**2026-12-14:** manually integrate unreleased upstream `main` through `db95b854e2d430ec2ff020acc834b2b98193466f`. This is an operator-requested exception, not a change to the stable-release-only automation below. Preserve indexed title browsing, page-first taxonomy ranking, shared page-card assembly, exact/community ratings, Lit branding and builder-platform browser compilation. Upstream story-guide marks and cover versions are enriched in batches for the returned page; CAWPILE and community ratings remain separate filter and sort fields. The five incoming database migrations include magazine series-index replacements; review and back up the target database before a separately authorized deployment. This merge does not publish an image or migrate a running database.
+
 ## Remotes and readiness
 
 In a new clone of `https://github.com/DaveTCode/bookorbit.git`, run:

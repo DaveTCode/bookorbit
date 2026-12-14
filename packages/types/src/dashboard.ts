@@ -1,4 +1,5 @@
 import type { BookCard } from "./book";
+import type { BookIssue } from "./periodical";
 
 export const SCROLLER_TYPE = {
   RECENTLY_ADDED: "recently-added",
@@ -129,6 +130,8 @@ export interface CurrentlyReadingBook {
   authors: string[];
   progress: number;
   hasCover: boolean;
+  /** Cover version, as a book card's `coverVersion`: asking for `?t=<version>` makes a changed cover a new URL. Absent from servers without `cover-versions`. */
+  coverVersion?: string;
   /** The book's primary file, whatever its format. */
   fileId: number | null;
   fileFormat: string | null;
@@ -143,6 +146,9 @@ export interface CurrentlyReadingBook {
   /** The EPUB carrying media overlays, when the book has one. Null means no read-along. */
   readAlongFileId: number | null;
   hasAudio: boolean;
+  /** The issue this book is of the magazine in `seriesName`. Both absent for any other book, and from servers that predate them. */
+  issue?: BookIssue;
+  seriesName?: string;
 }
 
 export interface CurrentlyReadingWidgetData {
@@ -164,11 +170,15 @@ export interface LibraryOverviewWidgetData {
 }
 
 export interface HighlightOfTheDayWidgetData {
+  /** Absent on older servers. */
+  annotationId?: number;
   text: string;
   note: string | null;
   bookTitle: string | null;
   bookId: number;
   hasCover: boolean;
+  /** Cover version, as a book card's `coverVersion`: asking for `?t=<version>` makes a changed cover a new URL. Absent from servers without `cover-versions`. */
+  coverVersion?: string;
   chapterTitle: string | null;
   createdAt: string;
 }
@@ -202,6 +212,8 @@ export interface NeglectedGem {
   bookId: number;
   title: string | null;
   hasCover: boolean;
+  /** Cover version, as a book card's `coverVersion`: asking for `?t=<version>` makes a changed cover a new URL. Absent from servers without `cover-versions`. */
+  coverVersion?: string;
   rating: number;
   waitingDays: number;
   genre: string | null;
@@ -230,6 +242,8 @@ export interface LongWaitWidgetData {
   bookId: number;
   title: string | null;
   hasCover: boolean;
+  /** Cover version, as a book card's `coverVersion`: asking for `?t=<version>` makes a changed cover a new URL. Absent from servers without `cover-versions`. */
+  coverVersion?: string;
   addedAt: string;
   waitingDays: number;
   pageCount: number | null;

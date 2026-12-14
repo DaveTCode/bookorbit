@@ -225,7 +225,10 @@ describe('Linked books in listings (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () 
           const page = await listLibrary(ebooksOnly.accessToken, ebooks.libraryId, {
             collapseSeries,
             collapseLinked,
-            sort: [{ field: 'communityRating', dir }],
+            sort: [
+              { field: 'communityRating', dir },
+              { field: 'cawpileScore', dir: 'desc' },
+            ],
           });
           const scored = [ids.zeta, ids.alpha];
           if (!collapseLinked) scored.push(ids.hyperionEpub);

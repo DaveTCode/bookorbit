@@ -1,4 +1,13 @@
-export const CARD_OVERLAY_KEYS = ["progress-bar", "format", "rating", "community-rating", "read-status", "lock-status", "series-position"] as const;
+export const CARD_OVERLAY_KEYS = [
+  "progress-bar",
+  "format",
+  "rating",
+  "community-rating",
+  "read-status",
+  "lock-status",
+  "series-position",
+  "story-guide",
+] as const;
 export type CardOverlayKey = (typeof CARD_OVERLAY_KEYS)[number];
 
 /**
@@ -8,7 +17,7 @@ export type CardOverlayKey = (typeof CARD_OVERLAY_KEYS)[number];
 export const FORMAT_BADGE_STYLES = ["primary", "bubble", "underline", "pips", "seal", "dots", "kinds"] as const;
 export type FormatBadgeStyle = (typeof FORMAT_BADGE_STYLES)[number];
 
-export const GRID_CARD_LABEL_FIELDS =["hidden", "book-title", "series-title", "series-title-position", "author"] as const;
+export const GRID_CARD_LABEL_FIELDS = ["hidden", "book-title", "series-title", "series-title-position", "author"] as const;
 export type GridCardLabelField = (typeof GRID_CARD_LABEL_FIELDS)[number];
 
 export const COVER_SIZE_SCOPES = ["per-view", "synced"] as const;

@@ -8,6 +8,7 @@ import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
+import { creditText } from '@/features/series/lib/series-place-label'
 import { useCurrentlyReadingWidget } from '../../composables/useCurrentlyReadingWidget'
 
 const { data, loading, error } = useCurrentlyReadingWidget()
@@ -94,7 +95,7 @@ function continueReading(bookId: number, fileId: number | null, fileFormat: stri
             :is-comic="isComic(book.fileFormat)"
           >
             <BookCoverArtwork
-              :src="coverUrl(book.bookId)"
+              :src="coverUrl(book.bookId, 'thumbnail', book.coverVersion)"
               :has-cover="book.hasCover"
               :title="book.title"
               :author-line="book.authors.length > 0 ? book.authors.join(', ') : null"
@@ -116,8 +117,8 @@ function continueReading(bookId: number, fileId: number | null, fileFormat: stri
             >
               {{ book.title ?? t('dashboard.common.untitled') }}
             </RouterLink>
-            <p v-if="book.authors.length > 0" class="truncate text-xs text-muted-foreground">
-              {{ book.authors.join(', ') }}
+            <p v-if="creditText(t, book)" class="truncate text-xs text-muted-foreground">
+              {{ creditText(t, book) }}
             </p>
             <!-- Progress bar -->
             <div class="mt-1.5 flex items-center gap-1.5">

@@ -34,3 +34,9 @@ This is a modified version of BookOrbit and is not an official BookOrbit release
 Lit optimizes ordinary library title browsing and tag and genre page queries,
 and changes the web application identity and legal notices. The web About
 dialog links to the source archive of SHA-versioned candidate builds.
+
+Lit fork modification notice, 2026-12-14:
+This is a modified version of BookOrbit and is not an official BookOrbit release.
+Lit integrates upstream main while retaining indexed library browsing,
+page-first taxonomy queries, exact/community ratings and native-platform
+browser builds alongside upstream CAWPILE ratings and story guide marks.
