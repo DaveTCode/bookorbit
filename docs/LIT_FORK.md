@@ -36,7 +36,7 @@ For a conflict, divergent release, unexpected active automation, or occupied bra
 2. Inspect any existing `origin/sync/upstream-vX.Y.Z` and PR first. Use a fresh worktree/branch based on `origin/lit` if occupied; never reset or force-push someone else's branch. Merge the **verified SHA** using `git merge --no-ff <sha>`, resolve conflicts and preserve fork policy. Put new inherited automation in `.github/upstream/` rather than activating it.
 3. Push only the reviewed branch to `origin`, open or update the fork PR against `lit`, and finish the human review above. If a bot PR lacks checks, inspect the head's workflows and dispatch `gh workflow run lit-ci.yml -R DaveTCode/bookorbit --ref <candidate-branch>`; verify the run SHA matches the PR. Close the conflict issue after merging. For ambiguous failures, inspect live branch, PR, issue and CI state before retrying.
 
-## Image publication is locked
+## Publishing a Lit image
 
 The 2026-12-13 Lit browse candidate is for private operator-only testing of the web UI. Build from a clean Git archive with `APP_VERSION=lit-browse-test-<full-commit-SHA>` and keep that exact source commit available on `DaveTCode/bookorbit`. Open About from the signed-in sidebar or Legal notices on the login screen and check the archive for the running revision. An unversioned local build does not offer exact source and must stay local. This candidate does not approve any public release or other client surface.
 
@@ -46,8 +46,8 @@ Before approving any exact revision, verify distinct primary branding (no BookOr
 
 Only after that work:
 
-1. Configure the GitHub environment `lit-publication`, restrict its deployment branch to `lit`, and require a reviewer (prevent self-review where feasible). This environment gates GHCR publication, not a VM deployment. Leave the environment variable `LIT_APPROVED_SOURCE_SHA` **unset today**; never define it at repo/org scope. Later, set it only to the full commit a maintainer verified. Clear it after publication.
-2. Run **Lit image** manually from `lit`, supplying the same full SHA and a fork version `X.Y.Z`. It requires the dispatch SHA, entered SHA and approval variable to agree before registry access. It builds the existing Dockerfile for amd64/arm64 and uses only the job token to publish `ghcr.io/davetcode/lit:lit-X.Y.Z-<full-sha>`. Allow the repository Actions access to its own GHCR package. There is no `latest`, moving branch tag, release creation, PR publisher, worker publisher or deployment.
+1. Configure the GitHub environment `lit-publication`, restrict its deployment branch to `lit`, and require a reviewer (prevent self-review where feasible). This environment gates GHCR publication, not a VM deployment.
+2. Run **Lit image** manually from `lit`, supplying the full reviewed SHA and a fork version `X.Y.Z`. Check the run's commit and approve **Review deployments** for `lit-publication`. That review is the publication approval; there is no separate SHA variable to set or clear. The job rejects a requested SHA that differs from the dispatch commit before registry access. It builds the existing Dockerfile for amd64/arm64 and uses only the job token to publish `ghcr.io/davetcode/lit:lit-X.Y.Z-<full-sha>`. Allow the repository Actions access to its own GHCR package. There is no `latest`, moving branch tag, release creation, PR publisher, worker publisher or deployment.
 3. Record the `ghcr.io/davetcode/lit@sha256:...` from the run summary with the commit, source offer and previous known-good digest. This workflow serializes publishers and refuses any existing tag or indeterminate registry response. Restrict other package writers: registry tags are not intrinsically immutable; the **digest** is.
 
 ## Eventual Lit-only rollout and rollback

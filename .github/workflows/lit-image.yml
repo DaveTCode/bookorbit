@@ -29,16 +29,15 @@ jobs:
     env:
       IMAGE: ghcr.io/davetcode/lit
     steps:
-      - name: Require licensing approval for this exact revision
+      - name: Validate release revision and version
         id: gate
         env:
-          APPROVED_SHA: ${{ vars.LIT_APPROVED_SOURCE_SHA }}
           REQUESTED_SHA: ${{ inputs.source_sha }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if [[ "$APPROVED_SHA" != "$GITHUB_SHA" || "$REQUESTED_SHA" != "$GITHUB_SHA" ]]; then
-            echo "::error::This revision has no matching publication approval. See docs/LIT_FORK.md."
+          if [[ "$REQUESTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::The requested source SHA does not match the commit selected for this run."
             exit 1
           fi
           if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
