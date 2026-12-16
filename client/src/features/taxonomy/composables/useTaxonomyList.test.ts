@@ -37,7 +37,16 @@ describe('useTaxonomyList', () => {
 
     await list.load(true)
 
-    expect(mocks.fetchTaxonomyPage).toHaveBeenCalledWith('genre', { q: 'fan', page: 0, size: 50, sort: 'name', order: 'asc', libraryId: 7 })
+    expect(mocks.fetchTaxonomyPage).toHaveBeenCalledWith('genre', {
+      q: 'fan',
+      page: 0,
+      size: 50,
+      sort: 'name',
+      order: 'asc',
+      libraryId: 7,
+      includeReadCounts: true,
+      includeTotals: true,
+    })
     expect(list.items.value.map((item) => item.id)).toEqual([1, 2])
     expect(list.total.value).toBe(2)
     expect(list.totals.value).toEqual({ genre: 2, tag: 3 })
@@ -45,15 +54,16 @@ describe('useTaxonomyList', () => {
   })
 
   it('appends the next page and stops once everything is loaded', async () => {
-    mocks.fetchTaxonomyPage.mockResolvedValueOnce(pageOf([1, 2], 3)).mockResolvedValueOnce(pageOf([3], 3))
+    mocks.fetchTaxonomyPage.mockResolvedValueOnce(pageOf([1, 2], 3)).mockResolvedValueOnce({ ...pageOf([3], 3), totals: { genre: 0, tag: 0 } })
     const list = useTaxonomyList('tag')
 
     await list.load(true)
     expect(list.hasMore.value).toBe(true)
     await list.load()
 
-    expect(mocks.fetchTaxonomyPage).toHaveBeenLastCalledWith('tag', expect.objectContaining({ page: 1 }))
+    expect(mocks.fetchTaxonomyPage).toHaveBeenLastCalledWith('tag', expect.objectContaining({ page: 1, includeTotals: false }))
     expect(list.items.value.map((item) => item.id)).toEqual([1, 2, 3])
+    expect(list.totals.value).toEqual({ genre: 3, tag: 3 })
 
     await list.load()
     expect(mocks.fetchTaxonomyPage).toHaveBeenCalledTimes(2)
@@ -101,6 +111,8 @@ describe('useTaxonomyList', () => {
       sort: 'bookCount',
       order: 'desc',
       libraryId: 2,
+      includeReadCounts: false,
+      includeTotals: false,
     })
     expect(list.top.value).toEqual([
       { id: 4, name: 'Genre 4', bookCount: 40 },

@@ -21,8 +21,6 @@ import { LibraryService } from '../library/library.service';
 import type { ListTaxonomyDto } from './dto/list-taxonomy.dto';
 import { TaxonomyRepository, type TaxonomyEntry, type TaxonomyVisibility } from './taxonomy.repository';
 
-const SIMILAR_NAME_LIMIT = 40;
-
 /**
  * Browsing by genre or tag. Every answer is counted over the books the viewer can see, so a name
  * that only appears on books in libraries they cannot open, or on books their content filters
@@ -64,9 +62,10 @@ export class TaxonomyService {
         size,
         sort: dto.sort ?? 'name',
         order: dto.order ?? 'asc',
+        includeReadCounts: dto.includeReadCounts,
       }),
-      this.repo.countVisible(otherKind, visibility),
-      q ? this.repo.countVisible(kind, visibility) : undefined,
+      dto.includeTotals !== false ? this.repo.countVisible(otherKind, visibility) : 0,
+      q && dto.includeTotals !== false ? this.repo.countVisible(kind, visibility) : undefined,
     ]);
 
     const covers = await this.repo.findCoverBookIds(
@@ -75,7 +74,7 @@ export class TaxonomyService {
       visibility,
     );
 
-    const sameTotal = unfilteredTotal ?? result.total;
+    const sameTotal = dto.includeTotals === false ? 0 : (unfilteredTotal ?? result.total);
     const versions = await this.coverStore.versionsFor([...covers.values()].flat());
 
     return {
@@ -112,10 +111,8 @@ export class TaxonomyService {
 
   async findSimilar(kind: TaxonomyKind, id: number, user: RequestUser): Promise<TaxonomySimilarResponse> {
     const visibility = await this.visibility(user);
-    const entry = await this.findVisibleEntry(kind, id, visibility);
     if (!(await this.repo.hasVisibleBooks(kind, id, visibility))) throw this.notFound(kind);
-    const items = await this.repo.findSimilar(kind, entry, visibility, SIMILAR_NAME_LIMIT);
-    return { items };
+    return { items: [] };
   }
 
   async queryBooks(kind: TaxonomyKind, id: number, user: RequestUser, query: BookQuery, libraryId?: number): Promise<BooksPage> {

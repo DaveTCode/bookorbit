@@ -1,7 +1,6 @@
 /**
  * Genres and tags share one browse surface: an index of every name with books the viewer can see,
- * and a page per name listing those books. Both are read-only views over `book_genres` and
- * `book_tags`; renaming, merging and deleting stay with the Entity Manager.
+ * and a page per name listing those books. Renaming, merging and deleting stay with the Entity Manager.
  */
 export const TAXONOMY_KINDS = ["genre", "tag"] as const;
 export type TaxonomyKind = (typeof TAXONOMY_KINDS)[number];
@@ -14,7 +13,9 @@ export type TaxonomySummary = {
   id: number;
   name: string;
   bookCount: number;
+  /** Zero when the caller sets `includeReadCounts=false`. */
   readCount: number;
+  /** Zero when the caller sets `includeReadCounts=false`. */
   readingCount: number;
   libraryCount: number;
   lastAddedAt: string | null;
@@ -29,7 +30,7 @@ export type TaxonomyPage = {
   total: number;
   page: number;
   size: number;
-  /** How many genres and tags have visible books in the chosen libraries, ignoring the search. */
+  /** Visible name counts in the chosen libraries, ignoring the search. Zeroes when `includeTotals=false`. */
   totals: Record<TaxonomyKind, number>;
 };
 
@@ -59,6 +60,7 @@ export type TaxonomyName = {
   bookCount: number;
 };
 
+/** Compatibility response: visible names have an empty `items` array. */
 export type TaxonomySimilarResponse = {
   items: TaxonomyName[];
 };

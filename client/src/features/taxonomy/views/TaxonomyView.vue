@@ -29,7 +29,6 @@ import RenameModal from '@/features/tools/entity-manager/components/RenameModal.
 import { formatNumber } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import TaxonomyMergeDialog from '../components/TaxonomyMergeDialog.vue'
-import TaxonomySimilarStrip from '../components/TaxonomySimilarStrip.vue'
 import TaxonomyTitleSwitcher from '../components/TaxonomyTitleSwitcher.vue'
 import { useTaxonomyDetail } from '../composables/useTaxonomyDetail'
 import { taxonomyRouteNames } from '../lib/taxonomy-text'
@@ -49,7 +48,7 @@ const segment = taxonomyRouteSegment(props.kind)
 const routeNames = taxonomyRouteNames(props.kind)
 
 const libraryId = useLibraryQueryParam()
-const { detail, similar, loaded, notFound, error: detailError, load } = useTaxonomyDetail(props.kind, entityId)
+const { detail, loaded, notFound, error: detailError, load } = useTaxonomyDetail(props.kind, entityId)
 
 function scoped(path: string): string {
   return libraryId.value ? `${path}?libraryId=${libraryId.value}` : path
@@ -315,10 +314,6 @@ defineOptions({ name: 'TaxonomyView' })
               </DropdownMenuItem>
             </template>
           </BrowsePageMenu>
-        </template>
-
-        <template v-if="similar.length" #below>
-          <TaxonomySimilarStrip :kind="kind" :items="similar" :library-id="libraryId" :entity-manager-to="canManage ? entityManagerRoute : null" />
         </template>
 
         <template #bar>

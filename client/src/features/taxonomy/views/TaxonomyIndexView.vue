@@ -33,7 +33,7 @@ const mainRef = ref<HTMLElement | null>(null)
 useScrollRestoreOnActivate(mainRef)
 
 const { libraries, fetchLibraries } = useLibraries()
-const { items, totals, top, loading, error, hasMore, q, sort, order, libraryId, load, loadTop } = useTaxonomyList(props.kind)
+const { items, totals, top, loading, error, hasMore, q, sort, order, libraryId, showReadCounts, load, loadTop } = useTaxonomyList(props.kind)
 
 const VIEW_MODE_KEY = 'bookorbit:taxonomyIndexView'
 const SORT_FIELDS: TaxonomyIndexSort[] = ['bookCount', 'name', 'readProgress', 'lastAddedAt']
@@ -45,6 +45,7 @@ const DEFAULT_SORT: Record<TaxonomyViewMode, { sort: TaxonomyIndexSort; order: S
 const SEARCH_DEBOUNCE_MS = 250
 
 const viewMode = ref<TaxonomyViewMode>(storage.get<string>(VIEW_MODE_KEY, 'list') === 'cloud' ? 'cloud' : 'list')
+showReadCounts.value = viewMode.value === 'list'
 const hydrating = ref(true)
 const initialLoadComplete = ref(false)
 /** The search the loaded rows answer, so highlighting and grouping never run ahead of the request. */
@@ -150,6 +151,7 @@ function resetSort() {
 
 function setViewMode(mode: TaxonomyViewMode) {
   viewMode.value = mode
+  showReadCounts.value = mode === 'list'
   storage.set(VIEW_MODE_KEY, mode)
   if (mode === 'cloud' && sort.value === 'bookCount') {
     sort.value = 'name'
@@ -208,7 +210,7 @@ onUnmounted(() => {
   if (searchTimer) clearTimeout(searchTimer)
 })
 
-watch([sort, order], () => {
+watch([sort, order, showReadCounts], () => {
   if (hydrating.value) return
   syncRouteQuery()
   void reload()
