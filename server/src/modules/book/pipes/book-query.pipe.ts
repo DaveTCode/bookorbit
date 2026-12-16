@@ -27,6 +27,10 @@ const bookQuerySchema = z.object({
     .object({
       page: z.number().int().min(0).default(0),
       size: z.number().int().min(1).max(200).default(50),
+      after: z
+        .object({ title: z.string().max(10000).nullable(), id: z.number().int().positive() })
+        .nullable()
+        .optional(),
     })
     .superRefine((pagination, ctx) => {
       if (!isBookQueryOffsetWithinLimit(pagination.page * pagination.size)) {
@@ -44,12 +48,34 @@ const jumpBucketsQuerySchema = bookQuerySchema.extend({
   maxBuckets: z.number().int().min(8).max(64).default(32),
 });
 
+function parseBookQuery(value: unknown, allowCursor: boolean): BookQuery {
+  const result = bookQuerySchema.safeParse(value ?? {});
+  if (!result.success) throw new BadRequestException(result.error.flatten());
+  if (result.data.pagination.after !== undefined && !allowCursor) {
+    throw new BadRequestException('Cursor browsing is only supported by the library books endpoint');
+  }
+  if (
+    result.data.pagination.after !== undefined &&
+    (result.data.collapseLinked ||
+      result.data.collapseSeries ||
+      (result.data.sort.length > 0 && (result.data.sort.length !== 1 || result.data.sort[0].field !== 'title' || result.data.sort[0].dir !== 'asc')))
+  ) {
+    throw new BadRequestException('Cursor browsing requires an unfolded ascending title listing');
+  }
+  return result.data as BookQuery;
+}
+
 @Injectable()
 export class BookQueryPipe implements PipeTransform {
   transform(value: unknown): BookQuery {
-    const result = bookQuerySchema.safeParse(value ?? {});
-    if (!result.success) throw new BadRequestException(result.error.flatten());
-    return result.data as BookQuery;
+    return parseBookQuery(value, false);
+  }
+}
+
+@Injectable()
+export class LibraryBookQueryPipe implements PipeTransform {
+  transform(value: unknown): BookQuery {
+    return parseBookQuery(value, true);
   }
 }
 
@@ -58,6 +84,9 @@ export class JumpBucketsQueryPipe implements PipeTransform {
   transform(value: unknown): JumpBucketsQuery {
     const result = jumpBucketsQuerySchema.safeParse(value ?? {});
     if (!result.success) throw new BadRequestException(result.error.flatten());
+    if (result.data.pagination.after !== undefined) {
+      throw new BadRequestException('Jump buckets do not support cursor browsing');
+    }
     return result.data as JumpBucketsQuery;
   }
 }

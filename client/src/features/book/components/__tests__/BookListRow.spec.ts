@@ -146,6 +146,21 @@ const collapsedSeriesBook: BookCard = {
 }
 
 describe('BookListRow - missing state', () => {
+  it('renders a text-only story without jackets or format chips while retaining ratings, series and read actions', async () => {
+    const communityRating = 4.37
+    const wrapper = mount(BookListRow, {
+      props: { book: { ...presentBook, communityRating, seriesId: 99, seriesName: 'The Series', seriesIndex: '1' }, textOnly: true },
+      global: globalStubs,
+    })
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.findAll('button').some((button) => button.text() === 'EPUB')).toBe(false)
+    expect(wrapper.find('[data-testid="book-menu-read"]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'CommunityRatingBadge' }).props('rating')).toEqual(communityRating)
+    const seriesLink = wrapper.findAll('a').find((link) => link.text().includes('The Series'))!
+    await seriesLink.trigger('click')
+    expect(routerPushMock).toHaveBeenCalledWith(expect.objectContaining({ params: { seriesId: 99 } }))
+  })
+
   it('applies grayscale and opacity-60 to the root row', () => {
     const wrapper = mount(BookListRow, { props: { book: missingBook }, global: globalStubs })
     const root = wrapper.find('.flex.items-center')

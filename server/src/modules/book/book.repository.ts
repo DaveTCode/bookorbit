@@ -8,6 +8,7 @@ import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type {
   CawpileRating,
   ContentFilterRules,
+  BookTitleCursor,
   CustomMetadataFieldTypeMap,
   JumpBucketKind,
   JumpBucketsResponse,
@@ -646,6 +647,40 @@ export class BookRepository {
     // Missing metadata and NULL titles sort together by books.id after every titled row.
     if (rows.length < limit) return this.findCards({ ...opts, where });
     return this.enrichCardPage(rows, userId, Number(rows[0]._total));
+  }
+
+  async findTitleCursorCards(opts: { where: SQL | undefined; after: BookTitleCursor | null; limit: number; userId: number }) {
+    const { after, limit, userId } = opts;
+    const visibleWhere = this.visibleWhere(opts.where);
+    const titleSeek = after
+      ? after.title === null
+        ? sql`false`
+        : sql`(${bookMetadata.title}, ${bookMetadata.bookId}) > (${after.title}, ${after.id})`
+      : undefined;
+    const rows = await this.selectCardRows(userId, sql<number>`0`)
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+      .where(and(visibleWhere, isNotNull(bookMetadata.title), titleSeek))
+      .orderBy(asc(bookMetadata.title), asc(bookMetadata.bookId))
+      .limit(limit + 1);
+
+    // Missing metadata and null titles follow titled books, ordered by the same stable id tie-break.
+    const untitledRows =
+      rows.length <= limit
+        ? await this.selectCardRows(userId, sql<number>`0`)
+            .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
+            .where(and(visibleWhere, isNull(bookMetadata.title), after?.title === null ? gt(books.id, after.id) : undefined))
+            .orderBy(asc(books.id))
+            .limit(limit + 1 - rows.length)
+        : [];
+    const candidates = [...rows, ...untitledRows];
+    const hasMore = candidates.length > limit;
+    const pageRows = candidates.slice(0, limit);
+    const last = pageRows.at(-1);
+    const total = await this.countWhere(opts.where);
+    return {
+      ...(await this.enrichCardPage(pageRows, userId, total)),
+      nextCursor: hasMore && last ? { title: last.title, id: last.id } : null,
+    };
   }
 
   async findCards(opts: { where: SQL | undefined; orderBy: SQL[]; limit: number; offset: number; userId: number }) {

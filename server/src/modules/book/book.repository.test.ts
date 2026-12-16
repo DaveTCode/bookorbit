@@ -73,6 +73,77 @@ function makeTrackedSelectChain<T>(terminalMethod: string, terminalResult: T, ga
 }
 
 describe('BookRepository', () => {
+  it.each([
+    {
+      titledRows: [
+        { id: 17, title: 'Same title', primaryFileId: null },
+        { id: 18, title: 'Same title', primaryFileId: null },
+        { id: 19, title: 'Same title', primaryFileId: null },
+      ],
+      untitledRows: [],
+      ids: [17, 18],
+      nextCursor: { title: 'Same title', id: 18 },
+    },
+    {
+      titledRows: [{ id: 17, title: 'Z', primaryFileId: null }],
+      untitledRows: [
+        { id: 3, title: null, primaryFileId: null },
+        { id: 5, title: null, primaryFileId: null },
+      ],
+      ids: [17, 3],
+      nextCursor: { title: null, id: 3 },
+    },
+  ])(
+    'uses the last visible boundary for duplicate titles and null-title transitions: $nextCursor',
+    async ({ titledRows, untitledRows, ids, nextCursor }) => {
+      const titled = makeSelectChain('limit', titledRows);
+      const untitled = makeSelectChain('limit', untitledRows);
+      const empty = makeSelectChain('orderBy', []);
+      empty.where.mockReturnValue(empty);
+      const fallback = { ...empty, then: Promise.resolve([]).then.bind(Promise.resolve([])) };
+      empty.where.mockReturnValue(fallback);
+      const select = vi.fn().mockReturnValueOnce(titled);
+      if (untitledRows.length) select.mockReturnValueOnce(untitled);
+      const db = { select: select.mockReturnValue(fallback) };
+      const repo = new BookRepository(db as never);
+      vi.spyOn(repo, 'countWhere').mockResolvedValue(10);
+      const result = await repo.findTitleCursorCards({ where: sql`${books.libraryId} = ${7}`, after: null, limit: 2, userId: 3 });
+      expect(result.rows.map((row) => row.id)).toEqual(ids);
+      expect(result.nextCursor).toEqual(nextCursor);
+      if (untitledRows.length) expect(untitled.limit).toHaveBeenCalledWith(2);
+      else expect(untitled.limit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { after: { title: 'Same title', id: 17 }, expected: ['("book_metadata"."title", "book_metadata"."book_id") >'], excluded: ['"books"."id" >'] },
+    { after: { title: null, id: 17 }, expected: ['false'], excluded: [] },
+    { after: null, expected: ['"book_metadata"."title" is not null'], excluded: ['"books"."id" >'] },
+  ])('seeks title cursor boundaries without offset paging: $after', async ({ after, expected, excluded }) => {
+    const titled = makeSelectChain('limit', []);
+    const untitled = makeSelectChain('limit', []);
+    const db = { select: vi.fn().mockReturnValueOnce(titled).mockReturnValueOnce(untitled) };
+    const repo = new BookRepository(db as never);
+    vi.spyOn(repo, 'countWhere').mockResolvedValue(0);
+    await expect(repo.findTitleCursorCards({ where: sql`${books.libraryId} = ${7}`, after, limit: 100, userId: 3 })).resolves.toMatchObject({
+      rows: [],
+      total: 0,
+      nextCursor: null,
+    });
+    const dialect = new PgDialect();
+    const titleQuery = dialect.sqlToQuery(titled.where.mock.calls[0][0]);
+    for (const fragment of expected) expect(titleQuery.sql).toContain(fragment);
+    for (const fragment of excluded) expect(titleQuery.sql).not.toContain(fragment);
+    const nullQuery = dialect.sqlToQuery(untitled.where.mock.calls[0][0]);
+    expect(nullQuery.sql).toContain('"book_metadata"."title" is null');
+    expect(nullQuery.sql.includes('"books"."id" >')).toBe(after?.title === null);
+    expect(titleQuery.params).toContain(7);
+    expect(nullQuery.params).toContain(7);
+    expect(titled.limit).toHaveBeenCalledWith(101);
+    expect(titled.offset).not.toHaveBeenCalled();
+    expect(untitled.offset).not.toHaveBeenCalled();
+  });
+
   it('updates absolute and relative book file paths together', async () => {
     const where = vi.fn().mockResolvedValue(undefined);
     const set = vi.fn().mockReturnValue({ where });

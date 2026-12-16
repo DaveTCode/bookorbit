@@ -37,6 +37,16 @@ A self-hosted library and reading platform for ebooks, PDFs, audiobooks, and com
 
 ---
 
+### Lit fork: library browsing
+
+The Lit library opens as a text list with at most 100 stories on screen. Previous
+and Next replace the current page rather than growing a catalog-sized list.
+Ascending title order uses a title and book-id cursor, with untitled stories last.
+Other sorts retain the existing bounded offset API. Linked editions and series
+are not folded, and browsing does not request format facets, jackets, or jump rails.
+Story details, series links, reading state, ratings, permissions, and stored files
+are unchanged. Existing API clients that omit a cursor retain their paging contract.
+
 <a id="what-is-bookorbit"></a>
 
 ## 📚 What is BookOrbit?

@@ -452,10 +452,17 @@ export function customSortFieldIds(sort: SortSpec[]): number[] {
   return [...ids];
 }
 
+export type BookTitleCursor = { title: string | null; id: number };
+
 export type BookQuery = {
   filter?: GroupRule;
   sort: SortSpec[];
-  pagination: { page: number; size: number };
+  pagination: {
+    page: number;
+    size: number;
+    /** Library title-ascending browse only. Null starts a cursor listing; omitted preserves offset paging. */
+    after?: BookTitleCursor | null;
+  };
   collapseSeries?: boolean;
   /**
    * Fold linked books into one card per group (the lead, else a stable representative). Released
