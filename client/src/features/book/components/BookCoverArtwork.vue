@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import type { BookCoverDisplayMode, CoverAspectRatio } from '@bookorbit/types'
 import { computed, inject, ref, watch, type ComponentPublicInstance } from 'vue'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO, coverAspectRatioValue, fittedCoverFrameStyle } from '../lib/cover-aspect-ratio'
@@ -74,7 +75,7 @@ restoreFromCoverCache()
 const effectiveMode = computed(() => props.mode ?? bookCoverDisplayMode.value)
 const frameAspectRatio = computed(() => props.frameAspectRatio ?? injectedAspectRatio.value)
 const slotRatio = computed(() => coverAspectRatioValue(String(frameAspectRatio.value)))
-const canRenderImage = computed(() => props.hasCover && props.src !== null && props.src !== '' && !failed.value)
+const canRenderImage = computed(() => BOOK_COVERS_ENABLED && props.hasCover && props.src !== null && props.src !== '' && !failed.value)
 const showBlurredBackdrop = computed(() => effectiveMode.value === 'blurred-fit' && canRenderImage.value && loaded.value)
 const useNaturalFrame = computed(() => effectiveMode.value === 'natural-bottom' && canRenderImage.value && loaded.value)
 const spineMode = computed(() => {
@@ -214,7 +215,7 @@ function handleImageError() {
     </span>
   </template>
   <span
-    v-else
+    v-else-if="BOOK_COVERS_ENABLED"
     :class="[
       'absolute inset-0',
       effectiveMode === 'natural-bottom' ? 'book-cover-artwork-placeholder-natural overflow-hidden rounded-[inherit]' : '',

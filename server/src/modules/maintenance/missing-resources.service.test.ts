@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -9,8 +9,6 @@ import { ReadingAttemptEventsService, READING_ATTEMPT_CHANGED } from '../user-bo
 import { MissingResourcesService } from './missing-resources.service';
 
 const user = { id: 7, isSuperuser: true } as never;
-
-const SWEEP_SETTLE_TIMEOUT_MS = 10_000;
 
 describe('MissingResourcesService', () => {
   let appDataPath: string;
@@ -34,28 +32,7 @@ describe('MissingResourcesService', () => {
     for (const [name, content] of Object.entries(files)) await writeFile(join(dir, name), content);
   }
 
-  function slotRow(bookId: number, medium: 'ebook' | 'audio', source: 'extracted' | 'custom' = 'extracted') {
-    return { bookId, medium, source, origin: 'embedded', width: null, height: null, updatedAt: new Date(), dormantSince: null };
-  }
-
-  function coverStoreWith(rows: ReturnType<typeof slotRow>[]) {
-    return {
-      slotsFor: vi.fn().mockImplementation((ids: number[]) => {
-        const byBook = new Map<number, ReturnType<typeof slotRow>[]>();
-        for (const row of rows.filter((candidate) => ids.includes(candidate.bookId))) {
-          byBook.set(row.bookId, [...(byBook.get(row.bookId) ?? []), row]);
-        }
-        return Promise.resolve(byBook);
-      }),
-      removeBrokenSlots: vi
-        .fn()
-        .mockImplementation((bookId: number) =>
-          Promise.resolve(rows.some((row) => row.bookId === bookId) ? { hadSlots: true, removed: 1 } : { hadSlots: false, removed: 0 }),
-        ),
-    };
-  }
-
-  function setup(overrides: Partial<Record<string, unknown>> = {}, coverStore = coverStoreWith([])) {
+  function setup(overrides: Partial<Record<string, unknown>> = {}, coverStore = { slotsFor: vi.fn(), removeBrokenSlots: vi.fn() }) {
     const repo = {
       countMissingBooks: vi.fn().mockResolvedValue(0),
       findMissingBooks: vi.fn().mockResolvedValue([]),
@@ -92,18 +69,6 @@ describe('MissingResourcesService', () => {
     return { service, repo, libraryService, bookService, coverStore, events };
   }
 
-  async function runSweep(service: MissingResourcesService): Promise<void> {
-    await service.startSweep(user);
-    // The sweep runs detached over real filesystem I/O, so wait on the store rather than draining a
-    // fixed number of turns: a loaded runner outlasts any turn budget, and giving up silently left
-    // the sweep running into the next call, which failed as an unrelated "sweep is not complete".
-    const deadline = Date.now() + SWEEP_SETTLE_TIMEOUT_MS;
-    while (store.isRunning(user.id)) {
-      if (Date.now() >= deadline) throw new Error(`cover sweep did not settle within ${SWEEP_SETTLE_TIMEOUT_MS}ms`);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-  }
-
   describe('getSummary', () => {
     it('reports the missing book count scoped to accessible libraries', async () => {
       const { service, repo, libraryService } = setup({ countMissingBooks: vi.fn().mockResolvedValue(12) });
@@ -112,79 +77,20 @@ describe('MissingResourcesService', () => {
       expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user);
       expect(repo.countMissingBooks).toHaveBeenCalledWith([1, 2]);
     });
-  });
 
-  describe('startSweep', () => {
-    it('rejects a second sweep while one is running', async () => {
-      const { service } = setup();
-      store.start(user.id, []);
+    it('rejects cover sweeps and cleanup without querying or altering retained artwork', async () => {
+      const { service, repo, coverStore } = setup();
+      await makeCoverDir(42, { 'cover.jpg': 'retained artwork' });
 
-      await expect(service.startSweep(user)).rejects.toBeInstanceOf(ConflictException);
-    });
+      await expect(service.startSweep(user)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.cleanBrokenCovers(user, { bookIds: [42] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.cleanOrphanedCoverDirs(user, { bookIds: [42] })).rejects.toBeInstanceOf(BadRequestException);
 
-    it('flags books whose cover directory is absent or holds no servable cover', async () => {
-      await makeCoverDir(2, { 'thumbnail.jpg': 'thumb' });
-      await makeCoverDir(3, { 'cover_extracted.jpg': 'image' });
-      const { service } = setup({
-        countBooksWithCoverSource: vi.fn().mockResolvedValue(3),
-        findBookIdsWithCoverSource: vi.fn().mockResolvedValueOnce([1, 2, 3]).mockResolvedValue([]),
-      });
-
-      await runSweep(service);
-
-      const sweep = service.getSweep(user);
-      expect(sweep).toMatchObject({ status: 'completed', processedBooks: 3, brokenCovers: 2, progressPercent: 100 });
-      expect(store.get(user.id)?.brokenCoverBookIds.sort()).toEqual([1, 2]);
-    });
-
-    it('reports cover directories whose book is gone from the database', async () => {
-      await makeCoverDir(41, { 'cover_custom.jpg': 'abcde' });
-      await makeCoverDir(42, { 'cover_custom.jpg': 'xy' });
-      const { service } = setup({ findExistingBookIds: vi.fn().mockResolvedValue([41]) });
-
-      await runSweep(service);
-
-      expect(store.get(user.id)?.orphanedCoverDirs).toEqual([{ bookId: 42, fileCount: 1, sizeBytes: 2, media: [] }]);
-      expect(service.getSweep(user)).toMatchObject({ orphanedCoverDirs: 1, orphanedBytes: 2 });
-    });
-
-    it('names the slot folders an orphaned cover directory holds', async () => {
-      await makeCoverDir(43, {});
-      await mkdir(join(coversRoot, '43', 'audio'), { recursive: true });
-      await writeFile(join(coversRoot, '43', 'audio', 'cover_custom.jpg'), 'abc');
-      const { service } = setup();
-
-      await runSweep(service);
-
-      expect(store.get(user.id)?.orphanedCoverDirs).toEqual([{ bookId: 43, fileCount: 1, sizeBytes: 3, media: ['audio'] }]);
-    });
-
-    it('flags a book whose audiobook slot lost its image while its book slot still serves', async () => {
-      await mkdir(join(coversRoot, '5', 'ebook'), { recursive: true });
-      await writeFile(join(coversRoot, '5', 'ebook', 'cover_extracted.jpg'), 'image');
-      await mkdir(join(coversRoot, '6', 'ebook'), { recursive: true });
-      await writeFile(join(coversRoot, '6', 'ebook', 'cover_extracted.jpg'), 'image');
-      const coverStore = coverStoreWith([slotRow(5, 'ebook'), slotRow(5, 'audio', 'custom'), slotRow(6, 'ebook')]);
-      const { service } = setup(
-        {
-          countBooksWithCoverSource: vi.fn().mockResolvedValue(2),
-          findBookIdsWithCoverSource: vi.fn().mockResolvedValueOnce([5, 6]).mockResolvedValue([]),
-          findExistingBookIds: vi.fn().mockResolvedValue([5, 6]),
-        },
-        coverStore,
-      );
-
-      await runSweep(service);
-
-      expect(store.get(user.id)?.brokenCoverBookIds).toEqual([5]);
-    });
-
-    it('records a failure when the sweep throws', async () => {
-      const { service } = setup({ countBooksWithCoverSource: vi.fn().mockRejectedValue(new Error('db down')) });
-
-      await runSweep(service);
-
-      expect(service.getSweep(user)).toMatchObject({ status: 'failed', errorCode: 'cover_sweep_failed' });
+      expect(await readFile(join(coversRoot, '42', 'cover.jpg'), 'utf8')).toBe('retained artwork');
+      expect(repo.countBooksWithCoverSource).not.toHaveBeenCalled();
+      expect(repo.clearCoverSource).not.toHaveBeenCalled();
+      expect(coverStore.slotsFor).not.toHaveBeenCalled();
+      expect(coverStore.removeBrokenSlots).not.toHaveBeenCalled();
     });
   });
 
@@ -362,125 +268,6 @@ describe('MissingResourcesService', () => {
     it('rejects a request with neither ids nor all', async () => {
       const { service } = setup();
       await expect(service.cleanMissingBooks(user, {})).rejects.toThrow('Either bookIds or all must be provided');
-    });
-  });
-
-  describe('listBrokenCovers', () => {
-    it('names the broken slots of each book, and none for a book without slots', async () => {
-      await mkdir(join(coversRoot, '5', 'ebook'), { recursive: true });
-      await writeFile(join(coversRoot, '5', 'ebook', 'cover_extracted.jpg'), 'image');
-      const coverStore = coverStoreWith([slotRow(5, 'audio', 'custom'), slotRow(5, 'ebook')]);
-      const { service } = setup(
-        {
-          findBrokenCoverEntries: vi.fn().mockResolvedValue([
-            { id: 5, title: 'Dune', authors: ['Frank Herbert'], libraryId: 1, libraryName: 'Main', coverSource: 'custom' },
-            { id: 8, title: 'Legacy', authors: null, libraryId: 1, libraryName: 'Main', coverSource: 'extracted' },
-          ]),
-        },
-        coverStore,
-      );
-      await runSweep(service);
-      store.get(user.id)!.brokenCoverBookIds = [5, 8];
-
-      const page = await service.listBrokenCovers(user, 1, 50);
-
-      expect(page.items).toEqual([
-        {
-          id: 5,
-          title: 'Dune',
-          authors: ['Frank Herbert'],
-          libraryId: 1,
-          libraryName: 'Main',
-          coverSource: 'custom',
-          slots: [{ medium: 'audio', source: 'custom' }],
-        },
-        { id: 8, title: 'Legacy', authors: [], libraryId: 1, libraryName: 'Main', coverSource: 'extracted', slots: [] },
-      ]);
-    });
-  });
-
-  describe('cleanBrokenCovers', () => {
-    it('removes a broken slot even when the other slot of the book still serves', async () => {
-      await mkdir(join(coversRoot, '5', 'ebook'), { recursive: true });
-      await writeFile(join(coversRoot, '5', 'ebook', 'cover_extracted.jpg'), 'image');
-      const coverStore = coverStoreWith([slotRow(5, 'ebook'), slotRow(5, 'audio')]);
-      const { service, repo } = setup({}, coverStore);
-      await runSweep(service);
-      store.get(user.id)!.brokenCoverBookIds = [5];
-
-      const result = await service.cleanBrokenCovers(user, { bookIds: [5] });
-
-      expect(coverStore.removeBrokenSlots).toHaveBeenCalledWith(5);
-      expect(repo.clearCoverSource).not.toHaveBeenCalled();
-      expect(result).toMatchObject({ cleaned: 1, skipped: 0 });
-    });
-
-    it('skips a slotted book whose slots all serve again', async () => {
-      await mkdir(join(coversRoot, '5', 'audio'), { recursive: true });
-      await writeFile(join(coversRoot, '5', 'audio', 'cover_custom.jpg'), 'image');
-      const coverStore = coverStoreWith([slotRow(5, 'audio', 'custom')]);
-      const { service } = setup({}, coverStore);
-      await runSweep(service);
-      store.get(user.id)!.brokenCoverBookIds = [5];
-
-      const result = await service.cleanBrokenCovers(user, { bookIds: [5] });
-
-      expect(coverStore.removeBrokenSlots).not.toHaveBeenCalled();
-      expect(result).toMatchObject({ cleaned: 0, skipped: 1 });
-    });
-
-    it('clears only the books that are still missing a cover on disk', async () => {
-      await makeCoverDir(2, { 'cover_extracted.jpg': 'image' });
-      const { service, repo, coverStore } = setup({
-        countBooksWithCoverSource: vi.fn().mockResolvedValue(2),
-        findBookIdsWithCoverSource: vi.fn().mockResolvedValueOnce([1, 2]).mockResolvedValue([]),
-      });
-      await runSweep(service);
-      // Book 2 got its cover back between the sweep and the cleanup.
-      store.get(user.id)!.brokenCoverBookIds = [1, 2];
-
-      const result = await service.cleanBrokenCovers(user, { bookIds: [1, 2] });
-
-      expect(coverStore.removeBrokenSlots).toHaveBeenCalledWith(1);
-      expect(repo.clearCoverSource).toHaveBeenCalledWith([1]);
-      expect(result).toMatchObject({ category: 'broken_covers', requested: 2, cleaned: 1, skipped: 1 });
-    });
-
-    it('ignores ids the sweep never reported', async () => {
-      const { service, repo } = setup();
-      await runSweep(service);
-
-      const result = await service.cleanBrokenCovers(user, { bookIds: [99] });
-
-      expect(repo.filterBookIdsWithCoverSource).toHaveBeenCalledWith([], [1, 2]);
-      expect(result).toMatchObject({ cleaned: 0, skipped: 1 });
-    });
-  });
-
-  describe('cleanOrphanedCoverDirs', () => {
-    it('removes the directory and drops it from the sweep', async () => {
-      await makeCoverDir(42, { 'cover_custom.jpg': 'xy' });
-      const { service } = setup();
-      await runSweep(service);
-      expect(store.get(user.id)?.orphanedCoverDirs).toHaveLength(1);
-
-      const result = await service.cleanOrphanedCoverDirs(user, { bookIds: [42] });
-
-      expect(result).toMatchObject({ category: 'orphaned_cover_dirs', cleaned: 1, remaining: 0 });
-      expect(store.get(user.id)?.orphanedCoverDirs).toEqual([]);
-      await expect(rm(join(coversRoot, '42'), { recursive: true })).rejects.toThrow();
-    });
-
-    it('leaves a directory alone when its book is back in the database', async () => {
-      await makeCoverDir(42, { 'cover_custom.jpg': 'xy' });
-      const { service, repo } = setup();
-      await runSweep(service);
-      repo.findExistingBookIds.mockResolvedValue([42]);
-
-      const result = await service.cleanOrphanedCoverDirs(user, { bookIds: [42] });
-
-      expect(result).toMatchObject({ cleaned: 0, skipped: 1 });
-      expect(store.get(user.id)?.orphanedCoverDirs).toHaveLength(1);
     });
   });
 });

@@ -61,17 +61,18 @@ describe('MagazineRepository', () => {
         [
           EDGE,
           [
-            { bookId: 9, hasCover: true },
+            { bookId: 9, hasCover: false },
             { bookId: 8, hasCover: false },
           ],
         ],
-        [43, [{ bookId: 3, hasCover: true }]],
+        [43, [{ bookId: 3, hasCover: false }]],
       ]);
       expect(statements).toHaveLength(2);
       expect(statements[0]).toContain('ARRAY[$1::int, $2::int]');
       expect(statements[0]).toContain('"series_order_date" IS NOT NULL AND "books"."library_id" IN (1)');
       expect(statements[1]).toContain('ARRAY[$1::int]');
       expect(statements[1]).toContain('"series_order_date" IS NULL AND "books"."library_id" IN (1)');
+      expect(statements.every((statement) => !statement.includes('cover_source'))).toBe(true);
     });
 
     it('does not ask twice when every magazine has a date, nor at all without magazines', async () => {
@@ -82,23 +83,6 @@ describe('MagazineRepository', () => {
       const none = answering();
       expect((await none.repository.findNewestIssues([], VISIBLE)).size).toBe(0);
       expect(none.statements).toHaveLength(0);
-    });
-  });
-
-  describe('findNewestCovers', () => {
-    it('looks past issues without a cover, and asks nothing for a magazine whose newest all have one', async () => {
-      const { repository, statements } = answering([{ series_id: 43, book_id: 2, has_cover: true }]);
-      const newest = new Map([
-        [EDGE, [{ bookId: 9, hasCover: true }]],
-        [43, [{ bookId: 3, hasCover: false }]],
-      ]);
-
-      expect([...(await repository.findNewestCovers(newest, VISIBLE))]).toEqual([
-        [EDGE, [9]],
-        [43, [2]],
-      ]);
-      expect(statements).toHaveLength(1);
-      expect(statements[0]).toContain('"book_metadata"."cover_source" is not null');
     });
   });
 
@@ -114,7 +98,7 @@ describe('MagazineRepository', () => {
           year: 1928,
           bookIds: [11, 12, 13],
           statuses: ['read', 'reading', 'unread'],
-          hasCover: [true, false, true],
+          hasCover: [false, false, false],
           specialCount: 1,
           preciseDateCount: 2,
         },

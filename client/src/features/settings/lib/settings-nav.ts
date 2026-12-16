@@ -119,14 +119,6 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
             keywords: 'theme dark light accent colour color background radius',
           },
           {
-            id: 'appearance-book-covers',
-            routeName: 'settings-appearance-book-covers',
-            labelKey: 'settings.appearance.tabs.book-covers',
-            descriptionKey: 'settings.nav.descriptions.appearanceBookCovers',
-            icon: Image,
-            keywords: 'cover shadow spine artwork placeholder thumbnail',
-          },
-          {
             id: 'appearance-icons',
             routeName: 'settings-appearance-icons',
             labelKey: 'settings.appearance.tabs.icons',

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { breakpointsTailwind, useBreakpoints, useElementSize } from '@vueuse/core'
@@ -73,7 +74,7 @@ const option = computed(() => {
       formatter: (p: { data: { item: { book: FinishedBook & { startedOn: string }; days: number } } }) => {
         const { book, days } = p.data.item
         const image =
-          book.bookId && book.hasCover
+          BOOK_COVERS_ENABLED && book.bookId && book.hasCover
             ? `<img src="${escapeHtml(coverUrl(book.bookId, 'thumbnail', book.coverVersion ?? undefined))}" alt="" style="width:30px;height:45px;border-radius:3px;object-fit:cover">`
             : ''
         return `<div style="display:flex;gap:10px;align-items:center">${image}<div><b>${escapeHtml(book.title || t('statistics.myReading.untitled'))}</b><br>${escapeHtml(t('statistics.myReading.timeToFinish.days', { count: days }))}<br><span style="color:${c.mutedForeground}">${escapeHtml(t('statistics.myReading.timeToFinish.range', { start: formatShortDay(book.startedOn), end: formatShortDay(book.endedOn) }))}</span></div></div>`

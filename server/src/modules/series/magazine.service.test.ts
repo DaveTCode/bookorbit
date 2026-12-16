@@ -73,7 +73,6 @@ function setup(names: StoredIssueName[] = [], naming: { answers?: object; read?:
     repository as never,
     seriesRepository as never,
     libraryService as never,
-    coverStore as never,
     issueNaming as never,
     issueNames as never,
     bookService as never,
@@ -83,8 +82,8 @@ function setup(names: StoredIssueName[] = [], naming: { answers?: object; read?:
 
 describe('MagazineService', () => {
   describe('describeRows', () => {
-    it('names the newest issue of each magazine, its covers and its libraries', async () => {
-      const { service, repository } = setup();
+    it('names the newest issue and libraries without selecting covers or versions', async () => {
+      const { service, repository, coverStore } = setup();
       const newest = new Map([[EDGE, [{ bookId: 9, hasCover: false }]]]);
       repository.findNewestIssues.mockResolvedValue(newest);
       repository.findNewestCovers.mockResolvedValue(new Map([[EDGE, [8, 7]]]));
@@ -93,13 +92,14 @@ describe('MagazineService', () => {
       const rows = await service.describeRows(READER, [EDGE, 43], [1]);
 
       expect(rows.get(EDGE)).toEqual({
-        latestIssue: { bookId: 9, issue: issueOf(9), status: 'unread', coverVersion: 'v9' },
-        coverBookIds: [8, 7],
+        latestIssue: { bookId: 9, issue: issueOf(9), status: 'unread', hasCover: false, coverVersion: null },
+        coverBookIds: [],
         libraryNames: ['Magazines'],
       });
       expect(rows.get(43)).toEqual({ latestIssue: null, coverBookIds: [], libraryNames: [] });
       expect(repository.findNewestIssues).toHaveBeenCalledExactlyOnceWith([EDGE, 43], VISIBLE([1]));
-      expect(repository.findNewestCovers).toHaveBeenCalledExactlyOnceWith(newest, VISIBLE([1]));
+      expect(repository.findNewestCovers).not.toHaveBeenCalled();
+      expect(coverStore.versionsFor).not.toHaveBeenCalled();
     });
 
     it('tells the two numbers of a book apart that is an issue of two magazines', async () => {
@@ -154,7 +154,7 @@ describe('MagazineService', () => {
   });
 
   describe('findYears', () => {
-    it('lists the newest year first, each with its counts, ends, status and covers', async () => {
+    it('lists the newest year first with its counts, ends and status but no covers', async () => {
       const { service, repository } = setup();
       repository.findIssueGroups.mockResolvedValue([
         group(1926, 'rr', { bookIds: [1, 2] }),
@@ -179,12 +179,8 @@ describe('MagazineService', () => {
         ],
         first: issueOf(11),
         last: issueOf(15),
-        covers: [
-          { bookId: 15, coverVersion: 'v15' },
-          { bookId: 13, coverVersion: 'v13' },
-          { bookId: 12, coverVersion: 'v12' },
-        ],
-        next: { bookId: 12, issue: issueOf(12), status: 'unread', coverVersion: 'v12' },
+        covers: [],
+        next: { bookId: 12, issue: issueOf(12), status: 'unread', hasCover: false, coverVersion: null },
       });
       expect(undated).toBeNull();
     });
@@ -209,7 +205,7 @@ describe('MagazineService', () => {
       const { years } = await service.findYears(READER, EDGE, {});
 
       expect(years[0]).toMatchObject({ first: issueOf(1), last: issueOf(2) });
-      expect(years[0]!.covers.map(({ bookId }) => bookId)).toEqual([2, 1, 4]);
+      expect(years[0]!.covers).toEqual([]);
     });
 
     it('reads only the issues it names, however many a year has', async () => {
@@ -218,7 +214,7 @@ describe('MagazineService', () => {
 
       await service.findYears(READER, EDGE, {});
 
-      expect(repository.findIssues).toHaveBeenCalledExactlyOnceWith([EDGE], [1, 366, 365, 364], READER.id);
+      expect(repository.findIssues).toHaveBeenCalledExactlyOnceWith([EDGE], [1, 366], READER.id);
     });
 
     describe('the undated issues', () => {
@@ -351,7 +347,8 @@ describe('MagazineService', () => {
         expect.objectContaining({
           bookId: 7,
           fileName: 'Edge 07-1993.pdf',
-          coverVersion: 'v7',
+          coverVersion: null,
+          hasCover: false,
           dateLocked: false,
           numberLocked: false,
           suggestion: null,

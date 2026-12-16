@@ -78,7 +78,6 @@ vi.mock('./extractors/audio.extractor', () => ({
 }));
 
 import { readIssuePath } from '@bookorbit/types';
-import sharp from 'sharp';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { readFile, stat } from 'fs/promises';
 import { Logger } from '@nestjs/common';
@@ -86,8 +85,7 @@ import { Logger } from '@nestjs/common';
 import { authors, bookAuthors, bookGenres, bookTags, genres, tags } from '../../db/schema';
 import { extractCbzMetadata, type ParsedCbzMetadata } from './lib/cbz-metadata';
 import { extractCbzCover } from './lib/cover-cbz';
-import { compressedTextChunks, pngChunk, pngChunkTypes, pngClaimingSize, progressiveJpeg, withPngChunks } from './lib/cover-test-fixtures';
-import { extractEpubAudioCover, extractEpubCover } from './lib/cover-epub';
+import { extractEpubCover } from './lib/cover-epub';
 import { extractEpubMetadata } from './lib/epub';
 import { parseBookFilename } from './lib/filename-parser';
 import { parseMobiFile } from './lib/mobi-parser';
@@ -102,7 +100,6 @@ const mockParseBookFilename = parseBookFilename as MockedFunction<typeof parseBo
 const mockParseMobiFile = parseMobiFile as MockedFunction<typeof parseMobiFile>;
 const mockParsePdfFile = parsePdfFile as MockedFunction<typeof parsePdfFile>;
 const mockExtractEpubCover = extractEpubCover as MockedFunction<typeof extractEpubCover>;
-const mockExtractEpubAudioCover = extractEpubAudioCover as MockedFunction<typeof extractEpubAudioCover>;
 const mockExtractEpubMetadata = extractEpubMetadata as MockedFunction<typeof extractEpubMetadata>;
 const mockExtractCbzMetadata = extractCbzMetadata as MockedFunction<typeof extractCbzMetadata>;
 const mockExtractCbzCover = extractCbzCover as MockedFunction<typeof extractCbzCover>;
@@ -1065,197 +1062,6 @@ describe('MetadataService', () => {
     });
   });
 
-  describe('downloadAndSaveCover', () => {
-    async function image(width: number, height: number): Promise<Buffer> {
-      return sharp({ create: { width, height, channels: 3, background: '#336699' } })
-        .jpeg()
-        .toBuffer();
-    }
-
-    function serve(images: Record<string, Buffer>) {
-      const fetchMock = vi.fn((url: URL | string) => {
-        const bytes = images[String(url)];
-        return Promise.resolve(bytes ? new Response(new Uint8Array(bytes)) : new Response(null, { status: 404 }));
-      });
-      global.fetch = fetchMock as never;
-      return fetchMock;
-    }
-
-    function makeStore(slotFilled: boolean) {
-      return {
-        hasActiveSlot: vi.fn().mockResolvedValue(slotFilled),
-        saveExtracted: vi.fn().mockResolvedValue(true),
-      };
-    }
-
-    it('moves past a thumbnail and a wrong-shape image to the first cover that fits the slot', async () => {
-      const coverStore = makeStore(true);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const square = await image(600, 600);
-      const fetchMock = serve({
-        'https://img.example/thumb.jpg': await image(98, 98),
-        'https://img.example/portrait.jpg': await image(400, 600),
-        'https://img.example/square.jpg': square,
-      });
-
-      await expect(
-        service.downloadAndSaveCover(
-          [{ url: 'https://img.example/thumb.jpg' }, { url: 'https://img.example/portrait.jpg' }, { url: 'https://img.example/square.jpg' }],
-          9,
-          'audio',
-        ),
-      ).resolves.toBe(true);
-
-      expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(coverStore.saveExtracted).toHaveBeenCalledTimes(1);
-      expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'audio', square, { origin: 'provider', overwrite: true });
-    });
-
-    it('never replaces a filled slot with a wrong-shape image', async () => {
-      const coverStore = makeStore(true);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      serve({ 'https://img.example/portrait.jpg': await image(400, 600) });
-
-      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/portrait.jpg' }], 9, 'audio')).resolves.toBe(false);
-
-      expect(coverStore.saveExtracted).not.toHaveBeenCalled();
-    });
-
-    it('fills an empty slot with the first wrong-shape image when nothing fits', async () => {
-      const coverStore = makeStore(false);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const firstPortrait = await image(400, 600);
-      serve({ 'https://img.example/a.jpg': firstPortrait, 'https://img.example/b.jpg': await image(410, 600) });
-
-      await expect(
-        service.downloadAndSaveCover(
-          [
-            { url: 'https://img.example/a.jpg', fit: 'unknown' },
-            { url: 'https://img.example/b.jpg', fit: 'mismatch' },
-          ],
-          9,
-          'audio',
-        ),
-      ).resolves.toBe(true);
-
-      expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'audio', firstPortrait, { origin: 'provider', overwrite: true });
-    });
-
-    it('does not download art the provider already called the wrong shape when the slot is filled', async () => {
-      const coverStore = makeStore(true);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const fetchMock = serve({ 'https://img.example/portrait.jpg': await image(400, 600) });
-
-      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/portrait.jpg', fit: 'mismatch' }], 9, 'audio')).resolves.toBe(false);
-
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('stops after three downloads', async () => {
-      const coverStore = makeStore(true);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const fetchMock = serve({});
-
-      await expect(
-        service.downloadAndSaveCover(
-          ['a', 'b', 'c', 'd'].map((name) => ({ url: `https://img.example/${name}.jpg` })),
-          9,
-          'ebook',
-        ),
-      ).resolves.toBe(false);
-
-      expect(fetchMock).toHaveBeenCalledTimes(3);
-    });
-
-    it('saves a cover the user picked whatever its shape', async () => {
-      const coverStore = makeStore(true);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const square = await image(600, 600);
-      serve({ 'https://img.example/square.jpg': square });
-
-      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/square.jpg' }], 9, 'ebook', { userChosen: true })).resolves.toBe(true);
-
-      expect(coverStore.hasActiveSlot).not.toHaveBeenCalled();
-      expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'ebook', square, { origin: 'provider', overwrite: true });
-    });
-
-    it('moves past a JPEG with too many scans and an image past the pixel limit to the next cover', async () => {
-      const coverStore = makeStore(true);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const square = await image(600, 600);
-      serve({
-        'https://img.example/scans.jpg': progressiveJpeg(600, 101),
-        'https://img.example/huge.png': pngClaimingSize(10_000, 10_000),
-        'https://img.example/square.jpg': square,
-      });
-
-      await expect(
-        service.downloadAndSaveCover(
-          [{ url: 'https://img.example/scans.jpg' }, { url: 'https://img.example/huge.png' }, { url: 'https://img.example/square.jpg' }],
-          9,
-          'audio',
-        ),
-      ).resolves.toBe(true);
-
-      expect(coverStore.saveExtracted).toHaveBeenCalledTimes(1);
-      expect(coverStore.saveExtracted).toHaveBeenCalledWith(9, 'audio', square, { origin: 'provider', overwrite: true });
-    });
-
-    it('stores a downloaded PNG without its text chunks, so nothing that reads the cover later inflates them', async () => {
-      const coverStore = makeStore(false);
-      const service = makeService(makeDb().db, undefined, { coverStore });
-      const png = await sharp({ create: { width: 600, height: 600, channels: 3, background: '#336699' } })
-        .png()
-        .toBuffer();
-      const text = [pngChunk('tEXt', Buffer.from('Comment\u0000hello', 'latin1')), ...compressedTextChunks(20, 8 * 1024 * 1024)];
-      serve({ 'https://img.example/art.png': withPngChunks(png, text) });
-
-      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/art.png' }], 9, 'audio')).resolves.toBe(true);
-
-      const stored = vi.mocked(coverStore.saveExtracted).mock.calls[0]![2] as Buffer;
-      expect(pngChunkTypes(stored)).not.toEqual(expect.arrayContaining(['tEXt']));
-      expect(stored.equals(png)).toBe(true);
-    });
-
-    it('skips a locked slot without downloading', async () => {
-      const coverStore = makeStore(false);
-      const lockService = { isFieldLocked: vi.fn((_bookId: number, field: string) => Promise.resolve(field === 'audioCover')) };
-      const service = makeService(makeDb().db, undefined, { coverStore, bookMetadataLockService: lockService });
-      const fetchMock = serve({});
-
-      await expect(service.downloadAndSaveCover([{ url: 'https://img.example/square.jpg' }], 9, 'audio')).resolves.toBe(false);
-
-      expect(lockService.isFieldLocked).toHaveBeenCalledWith(9, 'audioCover');
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-  });
-
-  it('saveExtractedCoverBytes saves into the slot the image picks and rescores the book', async () => {
-    const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
-    const service = makeService(makeDb().db, undefined, { scoreService });
-    defaultCoverStore.chooseWriteMedium.mockResolvedValue('audio');
-    const bytes = Buffer.from('image-bytes');
-
-    await service.saveExtractedCoverBytes(11, bytes);
-
-    expect(defaultCoverStore.chooseWriteMedium).toHaveBeenCalledWith(11, bytes);
-    expect(defaultCoverStore.saveExtracted).toHaveBeenCalledWith(11, 'audio', bytes, { origin: 'dock', overwrite: true });
-    expect(scoreService.calculateAndSave).toHaveBeenCalledWith(11);
-  });
-
-  it('saveExtractedCoverBytes writes the requested slot and skips the rescore when the store declines', async () => {
-    const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
-    const service = makeService(makeDb().db, undefined, { scoreService });
-    defaultCoverStore.saveExtracted.mockResolvedValue(false);
-    const bytes = Buffer.from('image-bytes');
-
-    await service.saveExtractedCoverBytes(12, bytes, 'ebook');
-
-    expect(defaultCoverStore.chooseWriteMedium).not.toHaveBeenCalled();
-    expect(defaultCoverStore.saveExtracted).toHaveBeenCalledWith(12, 'ebook', bytes, { origin: 'dock', overwrite: true });
-    expect(scoreService.calculateAndSave).not.toHaveBeenCalled();
-  });
-
   it('refreshCoverForBook reports no refresh when the store declines the cover', async () => {
     const scoreService = { calculateAndSave: vi.fn().mockResolvedValue(undefined) };
     const service = makeService(makeDb().db, undefined, { scoreService });
@@ -1306,46 +1112,6 @@ describe('MetadataService', () => {
     expect(defaultCoverStore.saveExtracted).not.toHaveBeenCalled();
   });
 
-  it('uses the audio lock for provider covers on audio-only books', async () => {
-    const { db } = makeDb();
-    const lockService = {
-      isFieldLocked: vi.fn().mockResolvedValue(true),
-      filterAutomatedBookUpdate: vi.fn(),
-    };
-    const coverStore = {
-      mediaFor: vi.fn().mockResolvedValue({ hasEbook: false, hasAudio: true }),
-      chooseWriteMedium: vi.fn(),
-      saveExtracted: vi.fn(),
-    };
-    const service = makeService(db, undefined, { bookMetadataLockService: lockService, coverStore });
-    global.fetch = vi.fn();
-
-    await expect(service.downloadAndSaveCover('https://img.example/audio.png', 4)).resolves.toBe(false);
-
-    expect(lockService.isFieldLocked).toHaveBeenCalledWith(4, 'audioCover');
-    expect(global.fetch).not.toHaveBeenCalled();
-    expect(coverStore.saveExtracted).not.toHaveBeenCalled();
-  });
-
-  it('uses the audio lock for explicit audio cover refreshes', async () => {
-    const { db } = makeDb();
-    const lockService = {
-      isFieldLocked: vi.fn().mockResolvedValue(true),
-      filterAutomatedBookUpdate: vi.fn(),
-    };
-    const coverStore = {
-      mediaFor: vi.fn(),
-      chooseWriteMedium: vi.fn(),
-      saveExtracted: vi.fn(),
-    };
-    const service = makeService(db, undefined, { bookMetadataLockService: lockService, coverStore });
-
-    await expect(service.refreshCoverForBook(4, '/book.epub', 'epub', 'audio')).resolves.toBe(false);
-
-    expect(lockService.isFieldLocked).toHaveBeenCalledWith(4, 'audioCover');
-    expect(coverStore.saveExtracted).not.toHaveBeenCalled();
-  });
-
   it('extractAndSave short-circuits for unsupported formats and empty parser output', async () => {
     const { db } = makeDb();
     const service = makeService(db);
@@ -1390,65 +1156,6 @@ describe('MetadataService', () => {
     // extractEpubCover is mocked to return null by default; parsePdfFile returns null → no cover
     await expect(service.refreshCoverForBook(7, '/book.epub', 'epub')).resolves.toBe(false);
     expect(db.update).not.toHaveBeenCalled();
-  });
-
-  it('refreshCoverForBook handles missing extractors, locked cover field, and successful refresh', async () => {
-    const { db } = makeDb();
-    const lockService = {
-      isFieldLocked: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
-      filterAutomatedBookUpdate: vi.fn().mockImplementation((_bookId: number, dto: unknown) => Promise.resolve({ dto, skippedFields: [] })),
-    };
-    const service = makeService(db, undefined, {
-      bookMetadataLockService: lockService,
-    });
-
-    await expect(service.refreshCoverForBook(7, '/book.unknown', 'unknown')).resolves.toBe(false);
-
-    await expect(service.refreshCoverForBook(7, '/book.epub', 'epub')).resolves.toBe(false);
-
-    mockExtractEpubMetadata.mockResolvedValueOnce({
-      title: 'Refreshable book',
-      subtitle: null,
-      description: null,
-      isbn10: null,
-      isbn13: null,
-      publisher: null,
-      publishedYear: null,
-      language: null,
-      seriesName: null,
-      seriesIndex: null,
-      authors: [],
-      narrators: [],
-      genres: [],
-      tags: [],
-      rating: null,
-      pageCount: null,
-      googleBooksId: null,
-      goodreadsId: null,
-      amazonId: null,
-      hardcoverId: null,
-      openLibraryId: null,
-      ranobedbId: null,
-      itunesId: null,
-      coverBuffer: null,
-    });
-    mockExtractEpubCover.mockResolvedValueOnce(Buffer.from('epub-cover-2'));
-    await expect(service.refreshCoverForBook(8, '/book2.epub', 'epub')).resolves.toBe(true);
-
-    expect(defaultCoverStore.saveExtracted).toHaveBeenCalledTimes(1);
-    expect(defaultCoverStore.saveExtracted).toHaveBeenCalledWith(8, 'ebook', Buffer.from('epub-cover-2'), { origin: 'embedded', overwrite: false });
-  });
-
-  it("refreshes an EPUB's audio slot from the audiobook cover it declares, never from its book cover", async () => {
-    const { db } = makeDb();
-    const service = makeService(db);
-    mockExtractEpubCover.mockResolvedValue(Buffer.from('portrait'));
-    mockExtractEpubAudioCover.mockResolvedValueOnce(Buffer.from('square'));
-
-    await expect(service.refreshCoverForBook(9, '/book.epub', 'epub', 'audio')).resolves.toBe(true);
-
-    expect(defaultCoverStore.saveExtracted).toHaveBeenCalledWith(9, 'audio', Buffer.from('square'), { origin: 'embedded', overwrite: false });
-    expect(mockExtractEpubCover).not.toHaveBeenCalled();
   });
 
   it('leaves the audio slot alone when the EPUB declares no audiobook cover', async () => {
@@ -1566,7 +1273,7 @@ describe('MetadataService', () => {
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('pdftoppm missing'));
   });
 
-  it('extractAndSave(pdf) persists fallback title/year, page count, and extracted cover bytes', async () => {
+  it('extractAndSave(pdf) persists textual metadata without requesting or saving cover bytes', async () => {
     const { db, updateSet } = makeDb();
     const service = makeService(db);
     const replaceAuthorsSpy = vi.spyOn(service, 'replaceAuthors').mockResolvedValue([]);
@@ -1607,7 +1314,7 @@ describe('MetadataService', () => {
     expect(mockParsePdfFile).toHaveBeenCalledWith(
       '/tmp/book.pdf',
       expect.objectContaining({
-        extractCover: true,
+        extractCover: false,
         onWarning: expect.any(Function),
       }),
     );
@@ -1633,7 +1340,7 @@ describe('MetadataService', () => {
         updatedAt: expect.any(Date),
       }),
     );
-    expect(defaultCoverStore.saveExtracted).toHaveBeenCalledWith(22, 'ebook', Buffer.from('jpeg-bytes'), { origin: 'embedded', overwrite: true });
+    expect(defaultCoverStore.saveExtracted).not.toHaveBeenCalled();
     expect(replaceAuthorsSpy).toHaveBeenCalledWith(22, [{ name: 'Author A', sortName: null }], AUTHORS_IN_RELATION_TRANSACTION);
     expect(replaceGenresSpy).toHaveBeenCalledWith(22, ['Fantasy'], IN_RELATION_TRANSACTION);
     expect(replaceTagsSpy).toHaveBeenCalledWith(22, ['Shelf'], IN_RELATION_TRANSACTION);
@@ -2386,7 +2093,7 @@ describe('MetadataService', () => {
     expect(coverStore.saveExtracted).toHaveBeenCalledWith(74, 'audio', art, { origin: 'embedded', overwrite: false, skipIfUnchanged: true });
   });
 
-  it('routes an OPF sidecar cover to the slot its shape picks, overwriting as the leading source', async () => {
+  it('does not inspect or persist unexpected sidecar and embedded cover bytes', async () => {
     const { db } = makeDb();
     const coverStore = {
       mediaFor: vi.fn(),
@@ -2408,9 +2115,8 @@ describe('MetadataService', () => {
       bytes,
     );
 
-    expect(coverStore.chooseSidecarMedium).toHaveBeenCalledWith(55, bytes);
-    expect(coverStore.saveExtracted).toHaveBeenNthCalledWith(1, 55, 'audio', bytes, { origin: 'opf', overwrite: true });
-    expect(coverStore.saveExtracted).toHaveBeenNthCalledWith(2, 55, 'audio', bytes, { origin: 'embedded', overwrite: true });
+    expect(coverStore.chooseSidecarMedium).not.toHaveBeenCalled();
+    expect(coverStore.saveExtracted).not.toHaveBeenCalled();
   });
 
   describe('extractMergedAudioChapters', () => {

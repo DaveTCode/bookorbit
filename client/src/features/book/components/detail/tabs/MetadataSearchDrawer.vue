@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, inject, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SlidersHorizontal, X } from '@lucide/vue'
@@ -197,6 +198,7 @@ function handleCancel() {
       <div class="h-px w-full shrink-0 bg-linear-to-r from-transparent via-primary to-transparent opacity-60" />
       <header class="flex min-h-[3.625rem] shrink-0 items-center gap-3 border-b border-border py-2 ps-4 pe-3 sm:ps-[1.125rem]">
         <span
+          v-if="BOOK_COVERS_ENABLED"
           class="w-7 shrink-0 overflow-hidden rounded-[4px] bg-muted ring-1 ring-border"
           :style="{ aspectRatio: mainCoverMedium === 'audio' ? '1/1' : '2/3' }"
         >

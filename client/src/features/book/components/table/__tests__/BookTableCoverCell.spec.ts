@@ -29,17 +29,11 @@ function mountCell(props: { isAudio?: boolean; isComic?: boolean } = {}) {
   })
 }
 
-describe('BookTableCoverCell comic flag', () => {
-  it('forwards isComic to the cover surface and artwork', () => {
-    const wrapper = mountCell({ isComic: true })
-
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('true')
-    expect(wrapper.find('[data-testid="artwork"]').attributes('data-comic')).toBe('true')
-  })
-
-  it('does not flag non-comic covers', () => {
-    const wrapper = mountCell({ isComic: false })
-
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('false')
+describe('BookTableCoverCell legacy compatibility', () => {
+  it.each([{ isComic: true }, { isAudio: true }, {}])('does not mount an image surface for %j', (props) => {
+    const wrapper = mountCell(props)
+    expect(wrapper.find('[data-testid="surface"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 })

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Clock, Play } from '@lucide/vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import { isComicFormat } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, isComicFormat } from '@bookorbit/types'
 
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
@@ -58,7 +58,7 @@ function startLocation(book: { bookId: number; fileId: number | null; fileFormat
     <!-- Long wait book -->
     <div v-else class="flex flex-1 flex-col">
       <div class="flex flex-1 items-center justify-center gap-4">
-        <RouterLink :to="bookLocation(data.bookId)" class="shrink-0">
+        <RouterLink v-if="BOOK_COVERS_ENABLED" :to="bookLocation(data.bookId)" class="shrink-0">
           <BookCoverSurface
             size="mini"
             class="book-cover-surface--spine-fitted h-24 w-18 cursor-pointer overflow-hidden rounded-xs transition-opacity hover:opacity-80"

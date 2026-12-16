@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
@@ -125,7 +126,7 @@ function handleRetryReadAloud() {
   <section class="flex shrink-0 flex-col rounded-xl border border-border bg-card">
     <div ref="heroRef" class="files-hero flex items-center gap-3.5 px-3.5 py-3" :data-stacked="stacked ? '1' : undefined">
       <img
-        v-if="hasCover"
+        v-if="BOOK_COVERS_ENABLED && hasCover"
         :src="coverSrc"
         alt=""
         class="hero-cover h-[4.125rem] w-11 shrink-0 rounded-md border border-border object-cover shadow-sm"
@@ -133,7 +134,7 @@ function handleRetryReadAloud() {
         decoding="async"
       />
       <span
-        v-else
+        v-else-if="BOOK_COVERS_ENABLED"
         class="hero-cover flex h-[4.125rem] w-11 shrink-0 items-center justify-center rounded-md border border-border bg-muted"
         aria-hidden="true"
       />

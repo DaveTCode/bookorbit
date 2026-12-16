@@ -206,29 +206,6 @@ describe('DetailsTab - missing state', () => {
 })
 
 describe('DetailsTab - present state', () => {
-  it('hands the shared cover lightbox the book, opening on the face', async () => {
-    const book = makeBook({
-      coverSource: 'extracted',
-      coverMedia: ['ebook'],
-      covers: {
-        ebook: { source: 'extracted', updatedAt: '2026-09-01T00:00:00.000Z', width: 600, height: 900 },
-        audio: null,
-      },
-    })
-    const wrapper = mount(DetailsTab, { props: { book }, global: globalStubs })
-    // Only a cover that has loaded can be opened, so the button appears with it.
-    expect(wrapper.find('button[aria-label="View larger cover"]').exists()).toBe(false)
-    wrapper.getComponent({ name: 'BookCoverArtwork' }).vm.$emit('load', 2 / 3)
-    await wrapper.vm.$nextTick()
-
-    await wrapper.get('button[aria-label="View larger cover"]').trigger('click')
-
-    const lightbox = wrapper.getComponent({ name: 'BookCoverLightbox' })
-    expect(lightbox.props('open')).toBe(true)
-    expect(lightbox.props('book')).toStrictEqual(book)
-    expect(lightbox.props('medium')).toBeUndefined()
-  })
-
   it('does not render the warning banner', () => {
     const wrapper = mount(DetailsTab, {
       props: { book: makeBook({ status: 'present' }) },

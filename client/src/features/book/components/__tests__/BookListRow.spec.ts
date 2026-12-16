@@ -254,7 +254,7 @@ describe('BookListRow - present state', () => {
     expect(wrapper.findAll('.fill-lime-400')).toHaveLength(4)
   })
 
-  it('forces spine overlay off for audiobook rows even when global spine mode is enabled', () => {
+  it('ignores legacy audiobook cover settings without hiding the story title', () => {
     bookSpineOverlay.value = 'strong'
     const wrapper = mount(BookListRow, {
       props: {
@@ -266,8 +266,9 @@ describe('BookListRow - present state', () => {
       global: globalStubs,
     })
 
-    const cover = wrapper.find('.book-cover-surface')
-    expect(cover.attributes('data-cover-spine')).toBe('off')
+    expect(wrapper.find('.book-cover-surface').exists()).toBe(false)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Available Book')
   })
 })
 
@@ -283,12 +284,13 @@ describe('BookListRow collapsed series', () => {
     expect(row.text()).not.toContain('Representative Volume')
   })
 
-  it('caps collapsed series cover thumbnails to a bounded set', () => {
+  it('never requests legacy collapsed-series thumbnails', () => {
     const wrapper = mount(BookListRow, { props: { book: collapsedSeriesBook }, global: globalStubs })
     const covers = wrapper.findAll('[data-testid="collapsed-series-cover"]')
 
-    expect(covers).toHaveLength(3)
-    expect(wrapper.findAll('img').map((img) => img.attributes('src'))).toEqual(['/cover-20.jpg', '/cover-21.jpg', '/cover-22.jpg'])
+    expect(covers).toHaveLength(0)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="collapsed-series-list-row"]').text()).toContain(collapsedSeriesBook.seriesName)
   })
 
   it('opens the series detail route on row click', async () => {
@@ -314,7 +316,7 @@ describe('BookListRow collapsed series', () => {
     expect(wrapper.find('[data-testid="book-selection-checkbox"]').exists()).toBe(false)
   })
 
-  it('renders a fallback cover when collapsed cover ids are unavailable', () => {
+  it('does not replace absent collapsed-series art with a placeholder jacket', () => {
     const wrapper = mount(BookListRow, {
       props: {
         book: {
@@ -328,11 +330,11 @@ describe('BookListRow collapsed series', () => {
       global: globalStubs,
     })
 
-    expect(wrapper.find('[data-testid="collapsed-series-cover-fallback"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="collapsed-series-cover-fallback"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="collapsed-series-cover"]')).toHaveLength(0)
   })
 
-  it('uses the normal list cover width and no empty progress bar for a one-book series', () => {
+  it('shows a one-book series as text without an empty progress bar or cover column', () => {
     const wrapper = mount(BookListRow, {
       props: {
         book: {
@@ -347,10 +349,7 @@ describe('BookListRow collapsed series', () => {
       },
       global: globalStubs,
     })
-    const cover = wrapper.get('[data-testid="collapsed-series-cover"]')
-
-    expect(cover.classes()).toContain('w-16')
-    expect(cover.classes()).not.toContain('w-12')
+    expect(wrapper.find('[data-testid="collapsed-series-cover"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="collapsed-series-list-row"]').text()).toContain('1 book')
     expect(wrapper.find('[data-testid="collapsed-series-progress"]').exists()).toBe(false)
   })

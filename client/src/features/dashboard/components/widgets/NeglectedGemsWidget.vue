@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { Gem, Star, BookMarked, Check } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -64,7 +65,7 @@ async function addToQueue() {
 
     <!-- Gem -->
     <div v-else-if="currentGem" class="flex flex-1 flex-col items-center justify-center gap-2">
-      <RouterLink :to="bookLocation(currentGem.bookId)">
+      <RouterLink v-if="BOOK_COVERS_ENABLED" :to="bookLocation(currentGem.bookId)">
         <BookCoverSurface
           size="mini"
           class="book-cover-surface--spine-fitted h-19 w-13 cursor-pointer overflow-hidden rounded-xs transition-opacity hover:opacity-80"

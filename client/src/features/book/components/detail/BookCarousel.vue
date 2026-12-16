@@ -10,7 +10,7 @@ import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
 import { useI18n } from 'vue-i18n'
 import { issueTitleText } from '@/features/series/lib/issue-label'
-import type { BookIssue, CoverAspectRatio, ReadStatus, UserBookStatus } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type BookIssue, type CoverAspectRatio, type ReadStatus, type UserBookStatus } from '@bookorbit/types'
 
 export interface CarouselBook {
   id: number
@@ -137,7 +137,8 @@ defineExpose({ scroll })
 
     <div v-if="loading" class="flex gap-6 overflow-x-auto pb-2">
       <div v-for="i in 10" :key="i" class="shrink-0" :class="cardWidthClass.portrait">
-        <div class="w-full rounded-sm bg-muted animate-shimmer" style="aspect-ratio: 2/3" />
+        <div class="h-4 w-full rounded-sm bg-muted animate-shimmer" />
+        <div class="mt-2 h-3 w-2/3 rounded-sm bg-muted" />
       </div>
     </div>
 
@@ -150,10 +151,19 @@ defineExpose({ scroll })
         :data-book-id="book.id"
         :aria-current="isCurrent(book) ? 'page' : undefined"
         class="shrink-0 text-left group animate-fade-up"
-        :class="book.coverAspectRatio === '1/1' ? cardWidthClass.square : cardWidthClass.portrait"
+        :class="!BOOK_COVERS_ENABLED ? 'w-56' : book.coverAspectRatio === '1/1' ? cardWidthClass.square : cardWidthClass.portrait"
         :style="{ animationDelay: `${index * 40}ms` }"
       >
+        <div v-if="!BOOK_COVERS_ENABLED" class="rounded-md border border-border bg-card p-3">
+          <p class="line-clamp-2 text-sm font-medium">{{ book.title ?? t('book.untitled') }}</p>
+          <p class="mt-1 truncate text-xs text-muted-foreground">{{ book.authors.join(', ') }}</p>
+          <p v-if="showSeriesIndex && placeLabel(book)" class="mt-1 text-xs text-muted-foreground">{{ placeLabel(book) }}</p>
+          <span v-if="readStatus(book)" class="mt-1 block text-xs text-muted-foreground" data-testid="carousel-read-status">
+            {{ readStatusLabel(readStatus(book)!) }}
+          </span>
+        </div>
         <BookCoverSurface
+          v-if="BOOK_COVERS_ENABLED"
           class="book-cover-surface--spine-fitted relative w-full rounded-sm overflow-hidden transition-transform duration-150 group-hover:[transform:var(--cover-hover-transform)] motion-reduce:group-hover:[transform:none]"
           :class="isCurrent(book) ? 'outline-2 outline-offset-2 outline-primary' : ''"
           :interactive="true"

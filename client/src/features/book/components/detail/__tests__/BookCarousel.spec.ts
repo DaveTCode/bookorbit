@@ -47,7 +47,7 @@ describe('BookCarousel read status badge', () => {
     activateI18nLocale('en')
     const wrapper = mountCarousel([makeBook(1, 'read'), makeBook(2, null), makeBook(3, 'abandoned')])
 
-    expect(wrapper.get('[data-book-id="1"]').get('.sr-only').text()).toBe('Finished')
+    expect(wrapper.get('[data-book-id="1"]').get('[data-testid="carousel-read-status"]').text()).toBe('Finished')
     expect(wrapper.get('[data-book-id="2"]').find('.sr-only').exists()).toBe(false)
     expect(wrapper.get('[data-book-id="3"]').text()).toContain('Abandoned')
   })

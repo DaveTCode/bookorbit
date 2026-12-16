@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight, BookOpen, Pencil, Wand2, X } from '@lucide/vue'
@@ -54,7 +55,7 @@ function onCoverLoad(event: Event) {
 </script>
 
 <template>
-  <HoverCardRoot :open-delay="250" :close-delay="100">
+  <HoverCardRoot v-if="BOOK_COVERS_ENABLED" :open-delay="250" :close-delay="100">
     <HoverCardTrigger as-child>
       <span class="flex shrink-0 items-center gap-1">
         <button
@@ -134,7 +135,7 @@ function onCoverLoad(event: Event) {
     </HoverCardPortal>
   </HoverCardRoot>
 
-  <DialogRoot :open="!!lightbox" @update:open="onLightboxOpenChange">
+  <DialogRoot v-if="BOOK_COVERS_ENABLED" :open="!!lightbox" @update:open="onLightboxOpenChange">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-scrim-media data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogContent

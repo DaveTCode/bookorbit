@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { BookIsbnCandidates, CoverMedium } from '@bookorbit/types';
+import { BOOK_COVERS_ENABLED, type BookIsbnCandidates, type CoverMedium } from '@bookorbit/types';
 import { DjvuDocumentService } from '../djvu/djvu-document.service';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -43,7 +43,7 @@ export class MetadataExtractionService {
       ['epub', epub],
       ['kepub', epub],
       ['opf', new OpfFormatExtractor()],
-      ['pdf', new PdfFormatExtractor({ extractCover: true, onWarning: (warning) => this.logPdfParseWarning(warning) })],
+      ['pdf', new PdfFormatExtractor({ extractCover: BOOK_COVERS_ENABLED, onWarning: (warning) => this.logPdfParseWarning(warning) })],
       ['mobi', mobi],
       ['azw3', mobi],
       ['azw', mobi],
@@ -64,6 +64,7 @@ export class MetadataExtractionService {
   }
 
   async extract(absolutePath: string, format: string, options?: FormatExtractOptions): Promise<ParsedBookData | null> {
+    if (!BOOK_COVERS_ENABLED) options = { ...options, cover: false };
     if (format === 'djvu') {
       if (options?.cover === false) return { ...(await this.extractDjvuDetails(absolutePath)), authors: [], genres: [], cover: null };
       const { pageCount, cover } = await this.djvu.extractMetadata(absolutePath);
@@ -100,6 +101,7 @@ export class MetadataExtractionService {
 
   async extractWithCoverFallback(absolutePath: string, format: string): Promise<MetadataExtractionResult> {
     const metadata = await this.extract(absolutePath, format);
+    if (!BOOK_COVERS_ENABLED) return { metadata, cover: null };
     if (metadata) return { metadata, cover: metadata.cover };
 
     const cover = await extractCover(absolutePath, format);
@@ -111,6 +113,7 @@ export class MetadataExtractionService {
    * ffmpeg. An EPUB's audio medium is its declared audiobook cover, not its book cover.
    */
   async extractEmbeddedCover(absolutePath: string, format: string, medium?: CoverMedium): Promise<Buffer | null> {
+    if (!BOOK_COVERS_ENABLED) return null;
     const normalized = format.toLowerCase();
     if (medium === 'audio' && normalized === 'epub') return extractEpubAudioCover(absolutePath);
     if (normalized === 'djvu') return this.djvu.extractCover(absolutePath);

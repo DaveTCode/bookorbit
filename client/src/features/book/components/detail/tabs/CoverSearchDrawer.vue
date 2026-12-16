@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search, Loader2, Image as ImageIcon, Check } from '@lucide/vue'
-import type { CoverSearchDefaultProvider, CoverSearchResult } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type CoverSearchDefaultProvider, type CoverSearchResult } from '@bookorbit/types'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useCoverSearchPreferences } from '@/features/book/composables/useCoverSearchPreferences'
 
@@ -35,14 +35,14 @@ let openSequence = 0
 const resultAspectClass = computed(() => (isAudiobookSearch.value ? 'aspect-square' : 'aspect-[2/3]'))
 
 onMounted(() => {
-  void loadCoverSearchPreferences()
+  if (BOOK_COVERS_ENABLED) void loadCoverSearchPreferences()
 })
 
 watch(
   () => props.open,
   async (val) => {
     const sequence = ++openSequence
-    if (!val) return
+    if (!BOOK_COVERS_ENABLED || !val) return
 
     searchTitle.value = props.initialTitle
     searchAuthor.value = props.initialAuthor
@@ -98,7 +98,7 @@ function handleOpenChange(val: boolean) {
 </script>
 
 <template>
-  <Sheet :open="open" @update:open="handleOpenChange">
+  <Sheet v-if="BOOK_COVERS_ENABLED" :open="open" @update:open="handleOpenChange">
     <SheetContent side="right" class="w-full sm:max-w-2xl flex flex-col gap-0 p-0 overflow-hidden">
       <SheetHeader class="p-4 border-b">
         <div class="flex items-center gap-2">

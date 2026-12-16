@@ -1,5 +1,5 @@
 import { shallowReactive, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { coverShapeFromSize, type MetadataCandidate, type MetadataCoverShape } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, coverShapeFromSize, type MetadataCandidate, type MetadataCoverShape } from '@bookorbit/types'
 import { toDisplayCoverUrl } from '../lib/metadata-fetch'
 import { statedCoverShape } from '../lib/cover-slots'
 
@@ -35,6 +35,7 @@ export function useCoverShapes(candidates: MaybeRefOrGetter<readonly MetadataCan
   watch(
     () => toValue(candidates).map((candidate) => toDisplayCoverUrl(candidate.coverUrl)),
     (urls) => {
+      if (!BOOK_COVERS_ENABLED) return
       for (const url of urls) {
         if (url && !measured.has(url) && !pending.has(url)) measure(url)
       }

@@ -6,7 +6,6 @@ import DetailsTab from '../DetailsTab.vue'
 import BookReadingActivityCard from '../../details/BookReadingActivityCard.vue'
 import ReadAloudSyncMeter from '../../details/ReadAloudSyncMeter.vue'
 import BookCoverStack from '../../details/BookCoverStack.vue'
-import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
@@ -163,17 +162,6 @@ function mountDetails(book: BookDetail & BookDetailReadAloudSyncDeferral) {
   return wrapper
 }
 
-async function loadCoverImages(wrapper: ReturnType<typeof mountDetails>, naturalWidth = 1000, naturalHeight = 1000) {
-  const imgs = wrapper.findAll(`img[alt="${wrapper.props('book').title}"]`)
-  expect(imgs.length).toBe(1)
-
-  for (const img of imgs) {
-    Object.defineProperty(img.element, 'naturalWidth', { configurable: true, value: naturalWidth })
-    Object.defineProperty(img.element, 'naturalHeight', { configurable: true, value: naturalHeight })
-    await img.trigger('load')
-  }
-}
-
 describe('DetailsTab cover surface', () => {
   const { bookSpineOverlay, bookCoverDisplayMode } = useDisplaySettings()
 
@@ -235,70 +223,6 @@ describe('DetailsTab cover surface', () => {
     vi.unstubAllGlobals()
   })
 
-  it('applies configured spine mode and renders fitted spine layer for details covers', async () => {
-    bookSpineOverlay.value = 'strong'
-
-    const wrapper = mountDetails(makeBook())
-    await flushPromises()
-
-    const surfaces = wrapper.findAll('.book-cover-surface')
-    expect(surfaces.length).toBe(1)
-    expect(surfaces.every((surface) => surface.attributes('data-cover-spine') === 'strong')).toBe(true)
-    expect(wrapper.findAll('.book-cover-spine-layer').length).toBe(0)
-
-    await loadCoverImages(wrapper)
-
-    const spineLayers = wrapper.findAll('.book-cover-spine-layer')
-    expect(spineLayers.length).toBe(1)
-    expect(spineLayers[0]!.attributes('style')).toContain('translateY(-50%)')
-  })
-
-  it('shrinks natural-bottom detail cover surfaces to the loaded cover ratio', async () => {
-    bookCoverDisplayMode.value = 'natural-bottom'
-
-    const wrapper = mountDetails(makeBook())
-    await flushPromises()
-    await loadCoverImages(wrapper, 1200, 600)
-
-    const surfaces = wrapper.findAll('.book-cover-surface')
-    expect(surfaces.length).toBe(1)
-    expect(surfaces.every((surface) => surface.attributes('style')?.includes('aspect-ratio: 2 / 1'))).toBe(true)
-  })
-
-  it('sizes the cover from its column width, never from the height of the column that contains it', async () => {
-    const wrapper = mountDetails(makeBook())
-    await flushPromises()
-
-    const surface = wrapper.get('.book-cover-surface')
-    const frame = surface.element.parentElement as HTMLElement
-    const column = wrapper.get<HTMLElement>('[data-test="cover-column"]')
-    const actions = wrapper.get<HTMLElement>('[data-test="cover-actions"]')
-
-    const readColumnHeight = vi.fn<() => number>(() => 320)
-    Object.defineProperty(column.element, 'clientHeight', { configurable: true, get: readColumnHeight })
-    vi.spyOn(actions.element, 'getBoundingClientRect').mockReturnValue({ height: 84 } as DOMRect)
-
-    for (const callback of resizeObserverCallbacks) callback([], {} as ResizeObserver)
-    await flushPromises()
-
-    expect(readColumnHeight).not.toHaveBeenCalled()
-    expect(frame.style.getPropertyValue('--detail-cover-max-width')).toBe('')
-    expect(frame.className).not.toContain('detail-cover-max-width')
-    expect(frame.classList).toContain('w-full')
-  })
-
-  it('anchors wide-layout covers beside the top of the metadata column', async () => {
-    const wrapper = mountDetails(makeBook())
-    await flushPromises()
-
-    const surface = wrapper.get('.book-cover-surface')
-    const slot = surface.element.parentElement?.parentElement as HTMLElement
-
-    expect(slot.classList).toContain('@min-[46rem]/book-detail:items-start')
-    expect(slot.classList).toContain('@min-[46rem]/book-detail:justify-end')
-    expect(slot.classList).not.toContain('@min-[46rem]/book-detail:items-center')
-  })
-
   it('keeps wide-layout actions immediately after the cover instead of at the bottom of the column', async () => {
     const wrapper = mountDetails(makeBook())
     await flushPromises()
@@ -344,36 +268,6 @@ describe('DetailsTab cover surface', () => {
     expect(synopsis.element.classList).toContain('synopsis-copy--clamped')
     await wrapper.get(`[aria-controls="book-${wrapper.props('book').id}-synopsis"]`).trigger('click')
     expect(synopsis.element.classList).not.toContain('synopsis-copy--clamped')
-  })
-
-  it('forces spine overlay off for audiobook details covers', async () => {
-    bookSpineOverlay.value = 'strong'
-
-    const wrapper = mountDetails(
-      makeBook({
-        files: [
-          {
-            id: 102,
-            format: 'm4b',
-            role: 'primary',
-            sizeBytes: 2048,
-            absolutePath: '/books/cover-behavior-test.m4b',
-            createdAt: '2026-01-01T00:00:00.000Z',
-            filename: 'cover-behavior-test.m4b',
-            durationSeconds: 3600,
-          },
-        ],
-      }),
-    )
-    await flushPromises()
-
-    const surfaces = wrapper.findAll('.book-cover-surface')
-    expect(surfaces.length).toBe(1)
-    expect(surfaces.every((surface) => surface.attributes('data-cover-spine') === 'off')).toBe(true)
-
-    await loadCoverImages(wrapper)
-
-    expect(wrapper.findAll('.book-cover-spine-layer').length).toBe(0)
   })
 
   it('links authors to their author detail pages', async () => {
@@ -1346,27 +1240,6 @@ describe('DetailsTab cover surface', () => {
       expect(mocks.api).not.toHaveBeenCalledWith('/api/v1/books/12/read-aloud', expect.anything())
       expect(wrapper.findComponent(ReadAloudInviteChip).exists()).toBe(false)
       expect(wrapper.find('[data-test="read-aloud-sync-create"]').exists()).toBe(false)
-    })
-
-    it('stacks the two covers when both slots hold art, the audiobook in front for a square book', async () => {
-      const wrapper = mountDetails(
-        makeBook({ files: [epub, m4b], coverMedia: ['ebook', 'audio'], covers: { ebook: slot, audio: slot }, coverAspectRatio: '1/1' }),
-      )
-      await flushPromises()
-
-      expect(wrapper.findComponent(BookCoverStack).props('face')).toBe('audio')
-    })
-
-    it('opens the lightbox on the cover that was in front when it was chosen', async () => {
-      const wrapper = mountDetails(makeBook({ files: [epub, m4b], coverMedia: ['ebook', 'audio'], covers: { ebook: slot, audio: slot } }))
-      await flushPromises()
-
-      wrapper.findComponent(BookCoverStack).vm.$emit('open', 'ebook')
-      await flushPromises()
-
-      const lightbox = wrapper.findComponent(BookCoverLightbox)
-      expect(lightbox.props('open')).toBe(true)
-      expect(lightbox.props('medium')).toBe('ebook')
     })
 
     it.each([

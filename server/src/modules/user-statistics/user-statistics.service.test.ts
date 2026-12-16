@@ -136,7 +136,7 @@ describe('UserStatisticsService', () => {
       sessionsCount: 1,
       bySource: { bookorbit: 0, ios: 0, watchos: 0, android: 0, koreader: 1800, kobo: 0 },
     });
-    expect(result.sessions[0]).toEqual(expect.objectContaining({ durationOnDaySeconds: 1800, hasCover: true, sourceBucket: 'koreader' }));
+    expect(result.sessions[0]).toEqual(expect.objectContaining({ durationOnDaySeconds: 1800, hasCover: false, sourceBucket: 'koreader' }));
   });
 
   it('rejects future Activity calendar years', async () => {

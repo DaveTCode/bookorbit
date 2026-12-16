@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { BookOpen, ExternalLink, Eye, Folder, FolderPlus, Headphones, Pencil, Trash2, X } from '@lucide/vue'
@@ -214,6 +215,7 @@ function handleDelete() {
               <!-- Cover -->
               <BookCoverSurface
                 size="mini"
+                v-if="BOOK_COVERS_ENABLED"
                 class="book-cover-surface--spine-fitted w-24 shrink-0 rounded-xs overflow-hidden relative"
                 :disable-spine="isPrimaryAudio"
                 :is-comic="isPrimaryComic"

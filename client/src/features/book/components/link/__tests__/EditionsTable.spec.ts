@@ -93,13 +93,11 @@ describe('EditionsTable', () => {
     expect(rows[1]!.get('[data-testid="edition-row-link"]').attributes('aria-label')).toBe('Unabridged, M4B, in Audiobooks, 42% read')
   })
 
-  it('draws a plain cover in place of one that does not load', async () => {
+  it('lists editions without image requests or placeholder cover columns', () => {
     const wrapper = mountTable()
-    const covers = () => wrapper.findAll('[data-testid="edition-row-cover"]')
-    expect(covers().every((cover) => cover.find('img').exists())).toBe(true)
-
-    await covers()[2]!.get('img').trigger('error')
-    expect(covers().map((cover) => cover.find('img').exists())).toEqual([true, true, false, true, true])
+    expect(wrapper.find('[data-testid="edition-row-cover"]').exists()).toBe(false)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="edition-row-link"]')).toHaveLength(5)
   })
 
   it('names each library, with the title first when an edition has another one', () => {

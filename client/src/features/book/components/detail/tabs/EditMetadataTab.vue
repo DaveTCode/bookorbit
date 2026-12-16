@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -1190,6 +1191,7 @@ function handleCoverChanged(medium: CoverMedium | null) {
           <!-- Artwork and source -->
           <div class="flex flex-col gap-2.5">
             <CoverEditorPanel
+              v-if="BOOK_COVERS_ENABLED"
               ref="coverPanel"
               :book="props.book"
               :locked-fields="lockedFields"

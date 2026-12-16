@@ -1,5 +1,5 @@
 import { computed, ref, shallowReactive, toRaw, toValue, type MaybeRefOrGetter } from 'vue'
-import { isKnownMetadataProviderKey } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, isKnownMetadataProviderKey } from '@bookorbit/types'
 import type {
   BookCommunityRating,
   BookMetadataLockField,
@@ -376,6 +376,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   })
 
   function coverChoice(candidate: MetadataCandidate): CoverChoice | null {
+    if (!BOOK_COVERS_ENABLED) return null
     const url = toDisplayCoverUrl(candidate.coverUrl)
     if (!url) return null
     const size = coverSizeOf(candidate)
@@ -440,6 +441,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
   }
 
   function pickCover(candidate: MetadataCandidate | null) {
+    if (!BOOK_COVERS_ENABLED) return
     if (isLocked('coverUrl')) return
     if (!candidate) picks.delete('coverUrl')
     else picks.set('coverUrl', toRaw(candidate))
@@ -691,7 +693,7 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       }
     }
 
-    return { formPatch, coverUrl }
+    return { formPatch, coverUrl: BOOK_COVERS_ENABLED ? coverUrl : undefined }
   }
 
   function setGenreWriteMode(mode: GenreWriteMode) {

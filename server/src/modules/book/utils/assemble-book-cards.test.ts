@@ -241,10 +241,11 @@ describe('assembleBookCards', () => {
     expect(card.hasCover).toBe(false);
   });
 
-  it('sets hasCover to true when coverSource is non-null', () => {
+  it('does not advertise legacy covers or derive their versions', () => {
     const rows = [makeBookRow(1, { coverSource: 'extracted' })];
     const [card] = assembleBookCards(rows, [], [], [], []);
-    expect(card.hasCover).toBe(true);
+    expect(card.hasCover).toBe(false);
+    expect(card.coverVersion).toBe('');
   });
 
   it('marks cards with metadata locks', () => {

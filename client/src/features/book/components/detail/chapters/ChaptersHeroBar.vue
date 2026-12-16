@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Lock, LockOpen, Pencil } from '@lucide/vue'
@@ -77,7 +78,7 @@ function handleDone() {
 <template>
   <section class="chapters-hero flex shrink-0 items-center gap-3.5 rounded-xl border border-border bg-card px-3.5 py-3">
     <img
-      v-if="cover.src"
+      v-if="BOOK_COVERS_ENABLED && cover.src"
       :src="cover.src"
       alt=""
       class="hero-cover h-[4.125rem] w-auto shrink-0 rounded-md border border-border object-cover shadow-sm"
@@ -86,7 +87,7 @@ function handleDone() {
       decoding="async"
     />
     <span
-      v-else
+      v-else-if="BOOK_COVERS_ENABLED"
       class="hero-cover flex h-[4.125rem] w-auto shrink-0 rounded-md border border-border bg-muted"
       :style="coverStyle"
       aria-hidden="true"

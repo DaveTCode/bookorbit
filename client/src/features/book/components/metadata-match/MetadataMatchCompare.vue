@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Barcode, CheckCheck, ChevronLeft, ChevronRight, Ellipsis, ExternalLink, Link, Loader2, Plus, Undo2 } from '@lucide/vue'
@@ -216,6 +217,7 @@ function handleCoverPick(id: CoverCardModel['id'], candidate: MetadataCandidate 
           <ArrowLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
         </button>
         <span
+          v-if="BOOK_COVERS_ENABLED"
           class="relative w-[2.625rem] overflow-hidden rounded-[5px] bg-muted ring-1 ring-border"
           :class="hasRail ? 'hidden @5xl/match:block' : 'block'"
           :style="{ aspectRatio: coverRatio }"
@@ -404,7 +406,7 @@ function handleCoverPick(id: CoverCardModel['id'], candidate: MetadataCandidate 
 
         <div class="grid gap-3 pt-4">
           <MetadataMatchCoverCard
-            v-for="cover in covers"
+            v-for="cover in BOOK_COVERS_ENABLED ? covers : []"
             :key="cover.id"
             :label="cover.label"
             :medium="cover.medium"

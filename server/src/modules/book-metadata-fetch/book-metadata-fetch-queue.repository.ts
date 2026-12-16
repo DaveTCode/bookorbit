@@ -14,7 +14,7 @@ import { and, asc, count, eq, inArray, isNotNull, isNull, max, or, sql } from 'd
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import { DB } from '../../db';
-import { activeCoverSlotSql, coverMediaSql } from '../book-cover-store/book-cover-store.repository';
+import { coverMediaSql } from '../book-cover-store/book-cover-store.repository';
 import * as schema from '../../db/schema';
 import {
   authors,
@@ -442,7 +442,7 @@ export class BookMetadataFetchQueueRepository {
           author: firstAuthor,
           metadataScore: bookMetadata.metadataScore,
           neverFetched: sql<boolean>`${bookMetadata.lastMetadataFetchAt} IS NULL`,
-          hasCover: sql<boolean>`${bookMetadata.coverSource} IS NOT NULL`,
+          hasCover: sql<boolean>`FALSE`,
           ...missingColumns,
         })
         .from(bookMetadata)
@@ -572,11 +572,8 @@ export class BookMetadataFetchQueueRepository {
       case 'abridged':
         return sql`(${coverMediaSql(bookMetadata.bookId).hasAudio} AND ${bookMetadata.abridged} IS NULL)`;
       case 'cover':
-        return sql`${bookMetadata.coverSource} IS NULL`;
-      case 'audioCover': {
-        const { hasAudio } = coverMediaSql(bookMetadata.bookId);
-        return sql`(${hasAudio} AND NOT ${activeCoverSlotSql(bookMetadata.bookId, 'audio')})`;
-      }
+      case 'audioCover':
+        return sql`FALSE`;
       case 'title':
         return sql`(${bookMetadata.title} IS NULL OR ${bookMetadata.title} = '')`;
       case 'subtitle':

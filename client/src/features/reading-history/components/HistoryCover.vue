@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { isAudioFormat, type ReadingHistoryItem } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, isAudioFormat, type ReadingHistoryItem } from '@bookorbit/types'
 import BookCoverPlaceholder from '@/features/book/components/BookCoverPlaceholder.vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 
@@ -30,6 +30,7 @@ function handleError() {
 <template>
   <!-- Decorative: every place a cover appears names the book beside it. -->
   <span
+    v-if="BOOK_COVERS_ENABLED"
     class="relative block shrink-0 overflow-hidden border border-border bg-muted"
     :class="item.removedAt ? 'opacity-55 grayscale' : undefined"
     aria-hidden="true"

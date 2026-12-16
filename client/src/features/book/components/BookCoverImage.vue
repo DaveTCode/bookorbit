@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useCoverVersions } from '../composables/useCoverVersions'
 
@@ -15,5 +16,5 @@ const src = computed(() => coverUrl(props.bookId, props.type ?? 'thumbnail', pro
 </script>
 
 <template>
-  <img :src="src" :class="props.class" :alt="props.alt ?? ''" loading="lazy" />
+  <img v-if="BOOK_COVERS_ENABLED" :src="src" :class="props.class" :alt="props.alt ?? ''" loading="lazy" />
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { Button } from '@/components/ui/button'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, ChevronUp, CheckCircle2, AlertCircle, ExternalLink, HelpCircle, Loader2, RefreshCw, Link2 } from '@lucide/vue'
@@ -249,7 +250,7 @@ async function handleSetEdition(book: StorygraphLinkedBook, edition: StorygraphE
               >
                 <div class="flex min-w-0 items-center gap-2.5">
                   <img
-                    v-if="edition.coverUrl"
+                    v-if="BOOK_COVERS_ENABLED && edition.coverUrl"
                     :src="edition.coverUrl"
                     alt=""
                     class="h-12 w-8 shrink-0 rounded-sm object-cover border border-border/60"

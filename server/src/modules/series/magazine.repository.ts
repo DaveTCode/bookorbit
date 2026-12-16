@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { BookIssue, IssueDateScope, IssueYear, SeriesVolumeStatus } from '@bookorbit/types';
@@ -13,8 +13,7 @@ import { NATURAL_PATH_ORDER_SQL } from './utils/natural-path-order-sql';
 
 type Db = NodePgDatabase<typeof schema>;
 
-/** Covers a magazine's row or card can draw, as many as a book series offers. */
-const NEWEST_ISSUES = 9;
+const NEWEST_ISSUES = 1;
 
 type NewestIssue = { bookId: number; hasCover: boolean };
 
@@ -96,18 +95,6 @@ export class MagazineRepository {
     return newest;
   }
 
-  /** The newest covers of each magazine, `newest` being its newest issues: an issue without one gives way to an older one. */
-  async findNewestCovers(newest: ReadonlyMap<number, NewestIssue[]>, visible: SQL): Promise<Map<number, number[]>> {
-    const uncovered = [...newest].flatMap(([seriesId, issues]) => (issues.some((issue) => !issue.hasCover) ? [seriesId] : []));
-    const covered = uncovered.length === 0 ? null : await this.findNewestIssues(uncovered, and(visible, isNotNull(bookMetadata.coverSource))!);
-    return new Map(
-      [...newest].map(([seriesId, issues]) => [
-        seriesId,
-        (uncovered.includes(seriesId) ? (covered?.get(seriesId) ?? []) : issues).map((issue) => issue.bookId),
-      ]),
-    );
-  }
-
   private async collectNewest(into: Map<number, NewestIssue[]>, seriesIds: readonly number[], visible: SQL, dated: boolean): Promise<void> {
     if (seriesIds.length === 0) return;
     const m = bookSeriesMemberships;
@@ -119,7 +106,7 @@ export class MagazineRepository {
         sql`, `,
       )}]`}) AS wanted(series_id)
       CROSS JOIN LATERAL (
-        SELECT ${books.id} AS book_id, ${bookMetadata.coverSource} IS NOT NULL AS has_cover,
+        SELECT ${books.id} AS book_id, FALSE AS has_cover,
           row_number() OVER (ORDER BY ${newestFirst}) AS position
         FROM ${m}
         INNER JOIN ${books} ON ${books.id} = ${m.bookId}
@@ -132,7 +119,7 @@ export class MagazineRepository {
     `);
     for (const row of rows) {
       const list = into.get(row.series_id) ?? [];
-      list.push({ bookId: row.book_id, hasCover: row.has_cover });
+      list.push({ bookId: row.book_id, hasCover: false });
       into.set(row.series_id, list);
     }
   }
@@ -163,7 +150,6 @@ export class MagazineRepository {
         title: bookMetadata.title,
         status: userBookStatus.status,
         progress: readingProgress.percentage,
-        coverSource: bookMetadata.coverSource,
       })
       .from(books)
       .innerJoin(bookSeriesMemberships, and(eq(bookSeriesMemberships.bookId, books.id), inArray(bookSeriesMemberships.seriesId, [...seriesIds])))
@@ -180,7 +166,7 @@ export class MagazineRepository {
         issue: toBookIssue(row),
         status: row.status === 'read' || row.status === 'reading' ? row.status : 'unread',
         progress: row.progress,
-        hasCover: row.coverSource !== null,
+        hasCover: false,
       });
       issues.set(row.seriesId, ofSeries);
     }
@@ -211,7 +197,6 @@ export class MagazineRepository {
       year: number | null;
       book_ids: number[];
       statuses: string;
-      covers: string;
       specials: number;
       precise_dates: number;
     }>(sql`
@@ -220,7 +205,6 @@ export class MagazineRepository {
         SELECT ${books.id} AS id,
           extract(year FROM ${m.seriesOrderDate})::int AS year,
           CASE ${userBookStatus.status} WHEN 'read' THEN 'r' WHEN 'reading' THEN 'g' ELSE 'u' END AS status,
-          CASE WHEN ${bookMetadata.coverSource} IS NULL THEN '0' ELSE '1' END AS cover,
           ${bookMetadata.issueSpecial} AS special,
           ${bookMetadata.publishedDate} IS NOT NULL AS precise_date,
           row_number() OVER (ORDER BY ${sql.join(magazineIssueOrderBy(m, 'ASC'), sql`, `)}, ${books.id} ASC) AS position
@@ -231,7 +215,7 @@ export class MagazineRepository {
         WHERE ${m.seriesId} = ${params.seriesId} AND ${params.visible} ${folded}
       )
       SELECT year, array_agg(id ORDER BY position) AS book_ids, string_agg(status, '' ORDER BY position) AS statuses,
-        string_agg(cover, '' ORDER BY position) AS covers, (count(*) FILTER (WHERE special))::int AS specials,
+        (count(*) FILTER (WHERE special))::int AS specials,
         (count(*) FILTER (WHERE precise_date))::int AS precise_dates
       FROM issue
       GROUP BY year
@@ -241,7 +225,7 @@ export class MagazineRepository {
       year: row.year,
       bookIds: row.book_ids,
       statuses: [...row.statuses].map((code) => STATUS_BY_CODE[code]!),
-      hasCover: [...row.covers].map((code) => code === '1'),
+      hasCover: row.book_ids.map(() => false),
       preciseDateCount: row.precise_dates,
       specialCount: row.specials,
     }));
@@ -307,7 +291,6 @@ export class MagazineRepository {
         bookId: books.id,
         relPath: bookFiles.relPath,
         title: bookMetadata.title,
-        coverSource: bookMetadata.coverSource,
         lockedFields: bookMetadata.lockedFields,
       })
       .from(bookSeriesMemberships)
@@ -329,7 +312,7 @@ export class MagazineRepository {
       bookId: row.bookId,
       relPath: row.relPath,
       title: row.title,
-      hasCover: row.coverSource !== null,
+      hasCover: false,
       lockedFields: row.lockedFields ?? [],
       issue: toBookIssue(row),
     }));

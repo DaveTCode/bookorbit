@@ -90,9 +90,6 @@ function makeBook(overrides?: Partial<BookCard>): BookCard {
   }
 }
 
-const expectedCoverUrl = (bookId: number, version = '2024-01-01T00:00:00.000Z') =>
-  `/api/v1/books/${bookId}/thumbnail?t=${new Date(version).getTime()}`
-
 const { bookSpineOverlay, bookCoverDisplayMode, seriesCardCoverMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode, cardOverlays } =
   useDisplaySettings()
 
@@ -113,78 +110,6 @@ describe('CollapsedSeriesCard', () => {
     cardOverlays.value = ['progress-bar', 'format', 'rating', 'read-status', 'series-position']
   })
 
-  it('renders four cover tiles when all books are represented by covers', () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          collapsedSeries: { bookCount: 6, readCount: 0, coverBookIds: [1, 2, 3, 4, 5, 6], seriesLatestAddedAt: null },
-        }),
-      },
-    })
-
-    expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(4)
-    expect(wrapper.findAll('[data-testid="series-cover-fallback"]')).toHaveLength(0)
-  })
-
-  it('renders img elements for each visible cover ID', () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: { book: makeBook({ collapsedSeries: { bookCount: 4, readCount: 0, coverBookIds: [10, 20, 30, 40], seriesLatestAddedAt: null } }) },
-    })
-
-    const imgs = wrapper.findAll('img')
-    expect(imgs).toHaveLength(4)
-    expect(imgs[0]!.attributes('src')).toBe(expectedCoverUrl(10))
-    expect(imgs[1]!.attributes('src')).toBe(expectedCoverUrl(20))
-  })
-
-  it('uses the child cover timestamp instead of the collapsed representative timestamp', () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          updatedAt: '2026-01-01T00:00:00.000Z',
-          collapsedSeries: {
-            bookCount: 2,
-            readCount: 0,
-            coverBookIds: [10],
-            coverUpdatedAtByBookId: { 10: '2024-02-01T00:00:00.000Z' },
-            seriesLatestAddedAt: null,
-          },
-        }),
-      },
-    })
-
-    const img = wrapper.find('img')
-    expect(img.attributes('src')).toBe(expectedCoverUrl(10, '2024-02-01T00:00:00.000Z'))
-  })
-
-  it('does not pad missing slots when fewer than four covers exist', () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          collapsedSeries: { bookCount: 1, readCount: 0, coverBookIds: [5], seriesLatestAddedAt: null },
-        }),
-      },
-    })
-
-    expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="series-cover-fallback"]')).toHaveLength(0)
-    expect(wrapper.findAll('.book-cover-placeholder')).toHaveLength(1)
-  })
-
-  it('shows a single fallback tile when coverBookIds is empty', () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          collapsedSeries: { bookCount: 3, readCount: 0, coverBookIds: [], seriesLatestAddedAt: null },
-        }),
-      },
-    })
-
-    expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(0)
-    expect(wrapper.findAll('[data-testid="series-cover-fallback"]')).toHaveLength(1)
-    expect(wrapper.findAll('.book-cover-placeholder')).toHaveLength(1)
-  })
-
   it('shows count badge with bookCount', () => {
     const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook() } })
 
@@ -197,7 +122,7 @@ describe('CollapsedSeriesCard', () => {
     const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook() } })
 
     const seriesNameInstances = wrapper
-      .findAll('p')
+      .findAll('[data-testid="grid-card-label-primary"]')
       .map((node) => node.text())
       .filter((text) => text === 'The Arc')
 
@@ -276,428 +201,6 @@ describe('CollapsedSeriesCard', () => {
     })
   })
 
-  it('shows placeholder instead of img after @error fires', async () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          collapsedSeries: { bookCount: 2, readCount: 0, coverBookIds: [10, 20], seriesLatestAddedAt: null },
-        }),
-      },
-    })
-
-    const firstImg = wrapper.find('img')
-    expect(firstImg.exists()).toBe(true)
-
-    await firstImg.trigger('error')
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.findAll('.book-cover-placeholder')).toHaveLength(2)
-  })
-
-  it('uses at most 4 cover tiles even if more are provided', () => {
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          collapsedSeries: { bookCount: 6, readCount: 0, coverBookIds: [1, 2, 3, 4, 5, 6], seriesLatestAddedAt: null },
-        }),
-      },
-    })
-
-    expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(4)
-    expect(wrapper.findAll('[data-testid="series-cover-fallback"]')).toHaveLength(0)
-  })
-
-  it('forces spine overlay off for audiobook series cards', () => {
-    bookSpineOverlay.value = 'strong'
-    const wrapper = mount(CollapsedSeriesCard, {
-      props: {
-        book: makeBook({
-          files: [{ id: 5, format: 'm4b', role: 'primary', sizeBytes: null }],
-        }),
-      },
-    })
-
-    const cover = wrapper.find('.book-cover-surface')
-    expect(cover.attributes('data-cover-spine')).toBe('off')
-  })
-
-  describe('stack cover mode', () => {
-    beforeEach(() => {
-      seriesCardCoverMode.value = 'stack'
-    })
-
-    it('renders stacked cover artwork for visible cover IDs', () => {
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: { bookCount: 8, readCount: 0, coverBookIds: [1, 2, 3, 4, 5, 6, 7, 8], seriesLatestAddedAt: null },
-          }),
-        },
-      })
-
-      expect(wrapper.find('[data-testid="series-cover-stack"]').exists()).toBe(true)
-      expect(wrapper.findAll('[data-testid="series-stack-cover"]')).toHaveLength(3)
-      expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(0)
-      expect(wrapper.find('[data-testid="series-single-cover"]').exists()).toBe(false)
-    })
-
-    it('places the first cover front-bottom-right and later covers behind to the top-left', () => {
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: { bookCount: 4, readCount: 0, coverBookIds: [1, 2, 3], seriesLatestAddedAt: null },
-          }),
-        },
-      })
-
-      const covers = wrapper.findAll('[data-testid="series-stack-cover"]')
-      expect(covers[0]!.attributes('style')).toContain('right: 0%;')
-      expect(covers[0]!.attributes('style')).toContain('bottom: 0%;')
-      expect(covers[0]!.attributes('style')).toContain('width: 84%;')
-      expect(covers[0]!.attributes('style')).toContain('z-index: 100;')
-      expect(covers[1]!.attributes('style')).toContain('right: 8%;')
-      expect(covers[1]!.attributes('style')).toContain('bottom: 8%;')
-      expect(covers[1]!.attributes('style')).toContain('width: 84%;')
-      expect(covers[1]!.attributes('style')).toContain('z-index: 99;')
-      expect(covers[2]!.attributes('style')).toContain('right: 16%;')
-      expect(covers[2]!.attributes('style')).toContain('bottom: 16%;')
-      expect(covers[2]!.attributes('style')).toContain('width: 84%;')
-      expect(covers[2]!.attributes('style')).toContain('z-index: 98;')
-    })
-
-    it('removes failed covers from the visible stack', async () => {
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: { bookCount: 2, readCount: 0, coverBookIds: [10, 20], seriesLatestAddedAt: null },
-          }),
-        },
-      })
-
-      const firstImg = wrapper.find('[data-testid="series-stack-cover"] img')
-      expect(firstImg.exists()).toBe(true)
-
-      await firstImg.trigger('error')
-      await wrapper.vm.$nextTick()
-
-      expect(wrapper.findAll('[data-testid="series-stack-cover"]')).toHaveLength(1)
-      expect(wrapper.find('[data-testid="series-stack-cover"] img').attributes('src')).toBe(expectedCoverUrl(20))
-    })
-
-    it('shows a stack fallback when coverBookIds is empty', () => {
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: { bookCount: 3, readCount: 0, coverBookIds: [], seriesLatestAddedAt: null },
-          }),
-        },
-      })
-
-      expect(wrapper.findAll('[data-testid="series-stack-cover"]')).toHaveLength(0)
-      expect(wrapper.find('[data-testid="series-cover-stack-fallback"]').exists()).toBe(true)
-      expect(wrapper.findAll('.book-cover-placeholder')).toHaveLength(1)
-    })
-
-    it('keeps the count badge without legacy stack overlays', () => {
-      const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook() } })
-
-      expect(wrapper.find('[data-testid="series-count-badge"]').text()).toBe('5')
-      expect(wrapper.find('[data-testid="series-type-badge"]').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="series-hover-action"]').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="series-progress-bar"]').exists()).toBe(false)
-    })
-
-    it('fits stacked covers to the tile shape the grid passes', async () => {
-      bookCoverDisplayMode.value = 'natural-bottom'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          coverAspectRatio: '1/1',
-          book: makeBook({ coverAspectRatio: '1/1', collapsedSeries: { bookCount: 1, readCount: 0, coverBookIds: [73], seriesLatestAddedAt: null } }),
-        },
-      })
-      const image = wrapper.find('[data-testid="series-stack-cover"] .book-cover-artwork-frame img')
-      Object.defineProperty(image.element, 'naturalWidth', { configurable: true, value: 400 })
-      Object.defineProperty(image.element, 'naturalHeight', { configurable: true, value: 400 })
-
-      await image.trigger('load')
-
-      expect(wrapper.find('[data-testid="series-stack-cover"] .book-cover-artwork-frame').attributes('style')).toContain('inset: 0')
-    })
-  })
-
-  describe('single cover mode (non-mosaic)', () => {
-    function mountSquareSeriesInPortraitGrid(firstVolumeBookId: number) {
-      seriesCardCoverMode.value = 'first-volume'
-      return mount(CollapsedSeriesCard, {
-        props: {
-          coverAspectRatio: '2/3',
-          book: makeBook({
-            coverAspectRatio: '1/1',
-            collapsedSeries: { bookCount: 2, readCount: 0, coverBookIds: [firstVolumeBookId], seriesLatestAddedAt: null, firstVolumeBookId },
-          }),
-        },
-      })
-    }
-
-    async function loadSquareCover(wrapper: ReturnType<typeof mountSquareSeriesInPortraitGrid>) {
-      const image = wrapper.find('[data-testid="series-single-cover"] .book-cover-artwork-frame img')
-      Object.defineProperty(image.element, 'naturalWidth', { configurable: true, value: 400 })
-      Object.defineProperty(image.element, 'naturalHeight', { configurable: true, value: 400 })
-      await image.trigger('load')
-    }
-
-    it('keeps the grid tile shape and fits square art inside it instead of cropping', async () => {
-      bookCoverDisplayMode.value = 'blurred-fit'
-      const wrapper = mountSquareSeriesInPortraitGrid(71)
-
-      await loadSquareCover(wrapper)
-
-      expect(wrapper.find('.book-cover-surface').attributes('style')).toContain('aspect-ratio: 2 / 3')
-      expect(wrapper.find('[data-testid="series-single-cover"] .book-cover-artwork-frame img').classes()).toContain('object-contain')
-    })
-
-    it('keeps the badges on a natural-bottom cover that is shorter than the tile', async () => {
-      bookCoverDisplayMode.value = 'natural-bottom'
-      const wrapper = mountSquareSeriesInPortraitGrid(72)
-
-      await loadSquareCover(wrapper)
-
-      const overlayFrame = wrapper.find('[data-testid="series-overlay-frame"]')
-      expect(overlayFrame.attributes('style')).toContain('bottom: 0')
-      expect(overlayFrame.attributes('style')).toMatch(/height: 66\.6/)
-      expect(overlayFrame.find('[data-testid="series-count-badge"]').exists()).toBe(true)
-    })
-
-    it('renders single cover for first-volume mode', () => {
-      seriesCardCoverMode.value = 'first-volume'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 5,
-              readCount: 0,
-              coverBookIds: [1, 2, 3, 4],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 10,
-              latestVolumeBookId: 40,
-              firstUnreadBookId: 20,
-            },
-          }),
-        },
-      })
-
-      expect(wrapper.find('[data-testid="series-single-cover"]').exists()).toBe(true)
-      expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(0)
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.exists()).toBe(true)
-      expect(img.attributes('src')).toBe(expectedCoverUrl(10))
-    })
-
-    it('renders single cover for latest-volume mode', () => {
-      seriesCardCoverMode.value = 'latest-volume'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 5,
-              readCount: 0,
-              coverBookIds: [1, 2, 3, 4],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 10,
-              latestVolumeBookId: 40,
-              firstUnreadBookId: 20,
-            },
-          }),
-        },
-      })
-
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.attributes('src')).toBe(expectedCoverUrl(40))
-    })
-
-    it('renders single cover for first-unread mode', () => {
-      seriesCardCoverMode.value = 'first-unread'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 5,
-              readCount: 2,
-              coverBookIds: [1, 2, 3, 4],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 10,
-              latestVolumeBookId: 40,
-              firstUnreadBookId: 20,
-            },
-          }),
-        },
-      })
-
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.attributes('src')).toBe(expectedCoverUrl(20))
-    })
-
-    it('falls back to first coverBookId when volume ID is missing', () => {
-      seriesCardCoverMode.value = 'first-volume'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 3,
-              readCount: 0,
-              coverBookIds: [77, 88],
-              seriesLatestAddedAt: null,
-            },
-          }),
-        },
-      })
-
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.attributes('src')).toBe(expectedCoverUrl(77))
-    })
-
-    it('first-unread falls back to firstVolumeBookId when firstUnreadBookId is missing', () => {
-      seriesCardCoverMode.value = 'first-unread'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 3,
-              readCount: 3,
-              coverBookIds: [1, 2, 3],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 10,
-            },
-          }),
-        },
-      })
-
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.attributes('src')).toBe(expectedCoverUrl(10))
-    })
-
-    it('first-unread falls back to first coverBookId when both unread and first volume are missing', () => {
-      seriesCardCoverMode.value = 'first-unread'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 3,
-              readCount: 3,
-              coverBookIds: [77, 88],
-              seriesLatestAddedAt: null,
-            },
-          }),
-        },
-      })
-
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.attributes('src')).toBe(expectedCoverUrl(77))
-    })
-
-    it('shows count badge in single cover mode', () => {
-      seriesCardCoverMode.value = 'first-volume'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 7,
-              readCount: 0,
-              coverBookIds: [1, 2],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 1,
-            },
-          }),
-        },
-      })
-
-      const badge = wrapper.find('[data-testid="series-count-badge"]')
-      expect(badge.exists()).toBe(true)
-      expect(badge.text()).toBe('7')
-    })
-
-    it('shows hover overlay with series name and author in single cover mode', () => {
-      seriesCardCoverMode.value = 'latest-volume'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            seriesName: 'Dune Saga',
-            authors: ['Frank Herbert'],
-            collapsedSeries: {
-              bookCount: 3,
-              readCount: 0,
-              coverBookIds: [1, 2, 3],
-              seriesLatestAddedAt: null,
-              latestVolumeBookId: 3,
-            },
-          }),
-        },
-      })
-
-      expect(wrapper.text()).toContain('Dune Saga')
-      expect(wrapper.text()).toContain('Frank Herbert')
-    })
-
-    it('shows placeholder after single cover image error', async () => {
-      seriesCardCoverMode.value = 'first-volume'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 2,
-              readCount: 0,
-              coverBookIds: [10, 20],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 10,
-            },
-          }),
-        },
-      })
-
-      const img = wrapper.find('[data-testid="series-single-cover"] img')
-      expect(img.exists()).toBe(true)
-
-      await img.trigger('error')
-      await wrapper.vm.$nextTick()
-
-      expect(wrapper.find('[data-testid="series-single-cover"] img').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="series-single-cover"] .book-cover-placeholder').exists()).toBe(true)
-    })
-
-    it('renders mosaic when mode is mosaic', () => {
-      seriesCardCoverMode.value = 'mosaic'
-      const wrapper = mount(CollapsedSeriesCard, {
-        props: {
-          book: makeBook({
-            collapsedSeries: {
-              bookCount: 4,
-              readCount: 0,
-              coverBookIds: [1, 2, 3, 4],
-              seriesLatestAddedAt: null,
-              firstVolumeBookId: 1,
-              latestVolumeBookId: 4,
-            },
-          }),
-        },
-      })
-
-      expect(wrapper.find('[data-testid="series-single-cover"]').exists()).toBe(false)
-      expect(wrapper.findAll('[data-testid="series-cover-tile"]')).toHaveLength(4)
-    })
-  })
-
-  describe('series type badge', () => {
-    beforeEach(() => {
-      seriesCardCoverMode.value = 'mosaic'
-    })
-
-    it('renders series type badge on cover', () => {
-      const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook() } })
-
-      expect(wrapper.find('[data-testid="series-type-badge"]').exists()).toBe(true)
-    })
-  })
-
   describe('hover action button', () => {
     beforeEach(() => {
       seriesCardCoverMode.value = 'mosaic'
@@ -707,13 +210,6 @@ describe('CollapsedSeriesCard', () => {
       const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook() } })
 
       expect(wrapper.find('[data-testid="series-hover-action"]').exists()).toBe(true)
-    })
-
-    it('hover overlay has pointer-events-none to prevent invisible clicks', () => {
-      const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook() } })
-
-      const overlay = wrapper.find('[data-testid="series-hover-action"]').element.closest('.pointer-events-none')
-      expect(overlay).not.toBeNull()
     })
 
     it('clicking Library button navigates to series-detail', async () => {
@@ -830,12 +326,12 @@ describe('CollapsedSeriesCard', () => {
       expect(wrapper.find('[data-testid="grid-card-label-secondary"]').element.tagName).toBe('BUTTON')
     })
 
-    it('does not render label area when showLabel is false', () => {
+    it('keeps the series title visible when the optional footer label is disabled', () => {
       gridCardPrimaryLabel.value = 'series-title'
       cardInfoMode.value = 'below-cover'
       const wrapper = mount(CollapsedSeriesCard, { props: { book: makeBook(), showLabel: false } })
 
-      expect(wrapper.find('[data-testid="grid-card-label-primary"]').exists()).toBe(false)
+      expect(wrapper.get('[data-testid="grid-card-label-primary"]').text()).toBe('The Arc')
     })
 
     it('clicking series name label navigates to series-detail', async () => {
@@ -972,7 +468,7 @@ describe('CollapsedSeriesCard for a magazine', () => {
     return mount(CollapsedSeriesCard, { props: { book: makeMagazine(overrides), ...props } })
   }
 
-  const chip = (wrapper: ReturnType<typeof mountMagazine>) => wrapper.find('[data-testid="latest-issue-chip"]')
+  const chip = (wrapper: ReturnType<typeof mountMagazine>) => wrapper.find('[data-testid="latest-issue-text"]')
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -986,12 +482,11 @@ describe('CollapsedSeriesCard for a magazine', () => {
     cardInfoMode.value = 'hover-overlay'
   })
 
-  it('dates the newest issue on the front cover, beside the count', () => {
-    const front = mountMagazine().findAll('[data-testid="series-stack-cover"]')[0]!
-
-    expect(front.get('[data-testid="latest-issue-chip"]').text()).toBe('Dec 1930')
-    expect(front.get('[data-testid="series-count-badge"]').text()).toBe('61')
-    expect(front.get('img').attributes('src')).toContain('/152/')
+  it('shows the newest issue and count as text without requesting legacy art', () => {
+    const wrapper = mountMagazine()
+    expect(chip(wrapper).text()).toBe('December 1930')
+    expect(wrapper.get('[data-testid="series-count-badge"]').text()).toBe('61')
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 
   it('shows the number of an undated issue, and no empty chip for one without either', () => {
@@ -1000,16 +495,13 @@ describe('CollapsedSeriesCard for a magazine', () => {
     expect(chip(mountMagazine({ issue: undefined })).exists()).toBe(false)
   })
 
-  it('keeps the newest issue in front even without a cover, so its date is on its own place', () => {
+  it('keeps the newest issue date when only older issues have legacy artwork', () => {
     const wrapper = mountMagazine({
       hasCover: false,
       collapsedSeries: { bookCount: 61, readCount: 0, coverBookIds: [151, 150, 149], seriesLatestAddedAt: null, kind: 'periodical' },
     })
-    const covers = wrapper.findAll('[data-testid="series-stack-cover"]')
-
-    expect(covers).toHaveLength(3)
-    expect(covers[0]!.find('img').exists()).toBe(false)
-    expect(covers[1]!.get('img').attributes('src')).toContain('/151/')
+    expect(chip(wrapper).text()).toBe('December 1930')
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 
   it('moves the date under the cover when names are shown there', () => {
@@ -1022,21 +514,21 @@ describe('CollapsedSeriesCard for a magazine', () => {
     expect(wrapper.get('.magazine-label').text()).toMatch(/^Amazing Stories\s*December 1930$/)
   })
 
-  it('keeps the date on the cover when only one line is shown below', () => {
+  it('keeps a visible issue date when only one footer line is configured', () => {
     cardInfoMode.value = 'below-cover'
     gridCardPrimaryLabel.value = 'series-title'
     const wrapper = mountMagazine({}, { showLabel: true })
 
     expect(wrapper.get('.magazine-label').text()).toBe('Amazing Stories')
-    expect(chip(wrapper).text()).toBe('Dec 1930')
+    expect(chip(wrapper).text()).toBe('December 1930')
   })
 
-  it('never dates the cover of another issue', () => {
+  it('does not let legacy cover selection change the newest issue text', () => {
     seriesCardCoverMode.value = 'first-unread'
-    expect(chip(mountMagazine()).exists()).toBe(false)
+    expect(chip(mountMagazine()).text()).toBe('December 1930')
 
     seriesCardCoverMode.value = 'latest-volume'
-    expect(chip(mountMagazine()).text()).toBe('Dec 1930')
+    expect(chip(mountMagazine()).text()).toBe('December 1930')
   })
 
   it('opens the magazine page', async () => {

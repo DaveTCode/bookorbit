@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
@@ -488,7 +489,7 @@ defineOptions({ name: 'SeriesDetailView' })
         <!-- Series header -->
         <div v-if="seriesInfo && !isMagazine" class="mb-4 rounded-lg border border-border/70 bg-card/60 p-4">
           <div class="flex flex-col gap-4 md:flex-row md:items-start">
-            <div class="mx-auto w-full max-w-[360px] md:mx-0 md:w-[340px] md:shrink-0 lg:w-[360px]">
+            <div v-if="BOOK_COVERS_ENABLED" class="mx-auto w-full max-w-[360px] md:mx-0 md:w-[340px] md:shrink-0 lg:w-[360px]">
               <SeriesCoverFan :name="seriesInfo.name" :covers="leadCovers" />
             </div>
 

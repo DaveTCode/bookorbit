@@ -19,27 +19,24 @@ function mountPortrait(overrides: Partial<AuthorSummary> = {}) {
 }
 
 describe('AuthorPortrait', () => {
-  it('requests the cover of their book by the version the server names, so a changed cover is a new url', () => {
+  it('ignores legacy representative cover ids and shows a monogram', () => {
     const wrapper = mountPortrait()
 
-    expect(wrapper.get('img').attributes('src')).toBe(`/api/v1/books/10/thumbnail?t=${encodeURIComponent('ebook:v2:-')}`)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.text()).toContain('TP')
   })
 
-  it('requests the bare path when the server names no version', () => {
+  it('does not request unversioned covers', () => {
     const wrapper = mountPortrait({ coverVersion: undefined })
 
-    expect(wrapper.get('img').attributes('src')).toBe('/api/v1/books/10/thumbnail')
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 
-  it('tries the cover again when its version changes after it failed to load', async () => {
-    const wrapper = mountPortrait()
-
+  it('preserves author portraits and falls back to a monogram on failure', async () => {
+    const wrapper = mountPortrait({ imageUrl: '/api/v1/authors/4/image' })
+    expect(wrapper.get('img').attributes('src')).toBe('/api/v1/authors/4/image')
     await wrapper.get('img').trigger('error')
     expect(wrapper.find('img').exists()).toBe(false)
-
-    await wrapper.setProps({ author: { ...author, coverVersion: 'ebook:v3:-' } })
-
-    expect(wrapper.get('img').attributes('src')).toBe(`/api/v1/books/10/thumbnail?t=${encodeURIComponent('ebook:v3:-')}`)
   })
 
   it('draws a monogram when none of their books has a cover', () => {

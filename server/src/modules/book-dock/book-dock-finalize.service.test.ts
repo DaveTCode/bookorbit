@@ -1450,7 +1450,7 @@ describe('BookDockFinalizeService', () => {
         expect(locked.metadataService.replaceNarrators).not.toHaveBeenCalled();
       });
 
-      it('uses a cover picked in the Book Dock for this file as it is', async () => {
+      it('ignores legacy picked and requested cover URLs when joining a format', async () => {
         const { service, db, metadataService } = makeService();
         mockJoinedBook(db);
         metadataService.downloadAndSaveCover.mockResolvedValueOnce(true);
@@ -1462,54 +1462,9 @@ describe('BookDockFinalizeService', () => {
 
         await (service as any).applyJoinedMetadata(42, row, 'https://covers.example/requested.jpg', null);
 
-        expect(metadataService.downloadAndSaveCover).toHaveBeenCalledTimes(1);
-        expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/picked.jpg' }], 42, 'audio', {
-          userChosen: true,
-        });
-        expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
-      });
-
-      /**
-       * The dock's lookup does not know the file is the other format of a book it already has, so for
-       * an audiobook it can answer with the ebook's portrait jacket. The file's own art goes in first,
-       * and the looked-up cover replaces it only if it fits the slot, which the download checks.
-       */
-      it("fills the new format's slot from the file's own art first, and offers the looked-up cover only to replace it if it fits", async () => {
-        const { service, db, metadataService } = makeService();
-        mockJoinedBook(db);
-        mockReadFile.mockResolvedValueOnce(Buffer.from('square-art') as never);
-        const row = makeRow({ format: 'm4b', coverPath: '/dock/covers/1.jpg', selectedMetadata: { title: 'Dune' } as BookDockMetadata });
-
-        await (service as any).applyJoinedMetadata(42, row, 'https://covers.example/requested-square.jpg', 'https://covers.example/looked-up.jpg');
-
-        expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledWith(42, Buffer.from('square-art'), 'audio');
-        expect(metadataService.downloadAndSaveCover).toHaveBeenCalledTimes(1);
-        expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/looked-up.jpg' }], 42, 'audio');
-      });
-
-      it("falls back to the cover chosen when the format was requested, held to the slot's shape", async () => {
-        const { service, db, metadataService } = makeService();
-        mockJoinedBook(db);
-        const row = makeRow({ format: 'm4b', coverPath: null, selectedMetadata: { title: 'Dune' } as BookDockMetadata });
-
-        await (service as any).applyJoinedMetadata(42, row, 'https://covers.example/requested-square.jpg', null);
-
-        expect(metadataService.downloadAndSaveCover).toHaveBeenCalledTimes(1);
-        expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/requested-square.jpg' }], 42, 'audio');
-      });
-
-      it('leaves a cover the book already holds for this medium, a dormant custom one included', async () => {
-        const { service, db, metadataService } = makeService();
-        mockJoinedBook(db);
-        metadataService.coverSlotIsEmpty.mockResolvedValueOnce(false);
-        mockReadFile.mockResolvedValueOnce(Buffer.from('square-art') as never);
-        const row = makeRow({ format: 'm4b', coverPath: '/dock/covers/1.jpg', selectedMetadata: { title: 'Dune' } as BookDockMetadata });
-
-        await (service as any).applyJoinedMetadata(42, row, 'https://covers.example/requested.jpg', 'https://covers.example/looked-up.jpg');
-
-        expect(metadataService.coverSlotIsEmpty).toHaveBeenCalledWith(42, 'audio');
-        expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
         expect(metadataService.downloadAndSaveCover).not.toHaveBeenCalled();
+        expect(metadataService.coverSlotIsEmpty).not.toHaveBeenCalled();
+        expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
       });
     });
 
@@ -2706,7 +2661,7 @@ describe('BookDockFinalizeService', () => {
     });
   });
 
-  it('applyMetadata prefers selected coverUrl and skips extracted cover copy when download succeeds', async () => {
+  it('applyMetadata retains metadata but never reads or downloads legacy covers', async () => {
     const { service, db, metadataService } = makeService();
     metadataService.downloadAndSaveCover.mockResolvedValueOnce(true);
     const updateChain = {
@@ -2725,7 +2680,7 @@ describe('BookDockFinalizeService', () => {
       }),
     );
 
-    expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/1.jpg' }], 20, 'ebook', { userChosen: true });
+    expect(metadataService.downloadAndSaveCover).not.toHaveBeenCalled();
     expect(metadataService.saveExtractedCoverBytes).not.toHaveBeenCalled();
     expect(mockReadFile).not.toHaveBeenCalled();
   });
@@ -2890,106 +2845,7 @@ describe('BookDockFinalizeService', () => {
     expect(updateChain.set).toHaveBeenCalledWith(expect.objectContaining({ durationSeconds: 1000 }));
   });
 
-  it('applyMetadata writes the staged cover of an audiobook into the audio slot, and never into a sibling book', async () => {
-    const { service, db, metadataService } = makeService();
-    const updateChain = { set: vi.fn(), where: vi.fn().mockResolvedValue(undefined) };
-    updateChain.set.mockReturnValue(updateChain);
-    db.update.mockReturnValue(updateChain);
-    mockReadFile.mockResolvedValue(Buffer.from('square-art'));
-
-    await (service as any).applyMetadata(
-      31,
-      makeRow({ coverPath: '/tmp/cover.jpg', format: 'm4b', selectedMetadata: { title: 'T' } as BookDockMetadata }),
-    );
-    await (service as any).applyMetadata(
-      32,
-      makeRow({ coverPath: '/tmp/cover.jpg', format: 'm4b', selectedMetadata: { title: 'T' } as BookDockMetadata }),
-      false,
-    );
-
-    expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledOnce();
-    expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledWith(31, Buffer.from('square-art'), 'audio');
-  });
-
-  it('applyMetadata falls back to extracted cover bytes when cover download is unavailable', async () => {
-    const { service, db, metadataService } = makeService();
-    metadataService.downloadAndSaveCover.mockResolvedValueOnce(false);
-    const updateChain = {
-      set: vi.fn(),
-      where: vi.fn().mockResolvedValue(undefined),
-    };
-    updateChain.set.mockReturnValue(updateChain);
-    db.update.mockReturnValue(updateChain);
-    mockReadFile.mockResolvedValueOnce(Buffer.from('cover-bytes'));
-
-    await (service as any).applyMetadata(
-      21,
-      makeRow({
-        coverPath: '/tmp/cover.jpg',
-        selectedMetadata: { title: 'T', coverUrl: 'https://covers.example/1.jpg' } as BookDockMetadata,
-      }),
-    );
-
-    expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledWith(21, Buffer.from('cover-bytes'), 'ebook');
-  });
-
   describe('a cover the metadata lookup found by itself', () => {
-    function stubMetadataWrites(db: ReturnType<typeof makeService>['db']) {
-      const updateChain = { set: vi.fn(), where: vi.fn().mockResolvedValue(undefined) };
-      updateChain.set.mockReturnValue(updateChain);
-      db.update.mockReturnValue(updateChain);
-    }
-
-    it("puts an audiobook's own art in first, and lets the field rules' cover replace it only if it fits", async () => {
-      const { service, db, metadataService } = makeService();
-      stubMetadataWrites(db);
-      mockReadFile.mockResolvedValue(Buffer.from('square-art'));
-
-      await (service as any).applyMetadata(
-        40,
-        makeRow({ coverPath: '/tmp/cover.jpg', format: 'm4b', selectedMetadata: { title: 'Dear Debbie' } as BookDockMetadata }),
-        true,
-        'https://covers.example/print-jacket.jpg',
-      );
-
-      expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledWith(40, Buffer.from('square-art'), 'audio');
-      // Not `userChosen`: the shape check is what keeps a portrait jacket out of a filled square slot.
-      expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/print-jacket.jpg' }], 40, 'audio');
-      expect(metadataService.saveExtractedCoverBytes.mock.invocationCallOrder[0]).toBeLessThan(
-        metadataService.downloadAndSaveCover.mock.invocationCallOrder[0]!,
-      );
-    });
-
-    it('checks the shape of a looked-up cover an audiobook falls back to, since nobody chose it', async () => {
-      const { service, db, metadataService } = makeService();
-      stubMetadataWrites(db);
-
-      await (service as any).applyMetadata(
-        41,
-        makeRow({ coverPath: null, format: 'm4b', selectedMetadata: { title: 'Dear Debbie' } as BookDockMetadata }),
-        true,
-        'https://covers.example/print-jacket.jpg',
-      );
-
-      expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/print-jacket.jpg' }], 41, 'audio');
-    });
-
-    it("files an e-book by the same rule: its own art, then the field rules' cover if it fits", async () => {
-      const { service, db, metadataService } = makeService();
-      stubMetadataWrites(db);
-      mockReadFile.mockResolvedValue(Buffer.from('epub-art'));
-
-      await (service as any).applyMetadata(
-        42,
-        makeRow({ coverPath: '/tmp/cover.jpg', selectedMetadata: { title: 'Dear Debbie' } as BookDockMetadata }),
-        true,
-        'https://covers.example/jacket.jpg',
-      );
-
-      expect(metadataService.downloadAndSaveCover).toHaveBeenCalledWith([{ url: 'https://covers.example/jacket.jpg' }], 42, 'ebook');
-      expect(metadataService.saveExtractedCoverBytes).toHaveBeenCalledWith(42, Buffer.from('epub-art'), 'ebook');
-    });
-
     it('files a managed row with the looked-up cover kept apart from what it was told to file with', async () => {
       const { service, repo } = makeService();
       repo.findById.mockResolvedValue(
@@ -3014,62 +2870,6 @@ describe('BookDockFinalizeService', () => {
       expect(row.selectedMetadata?.coverUrl).toBeUndefined();
       expect(row.selectedMetadata?.title).toBe('Dear Debbie');
       expect(overrides.get(9)?.lookedUpCoverUrl).toBe('https://covers.example/print-jacket.jpg');
-    });
-
-    it('tries the requested art for a joined format only while its slot would otherwise stay empty', async () => {
-      const { service, db, metadataService } = makeService();
-      stubMetadataWrites(db);
-      const chain = () => {
-        const query = {
-          from: vi.fn(),
-          where: vi.fn(),
-          limit: vi.fn().mockResolvedValue([{ lockedFields: [], durationSeconds: null, abridged: null, chapters: null }]),
-        };
-        query.from.mockReturnValue(query);
-        query.where.mockReturnValue(query);
-        return query;
-      };
-      db.select.mockImplementation(chain);
-      mockReadFile.mockResolvedValue(Buffer.from('square-art'));
-      const row = makeRow({ coverPath: '/tmp/cover.jpg', format: 'm4b', selectedMetadata: { title: 'Dune' } as BookDockMetadata });
-
-      await (service as any).applyJoinedMetadata(43, row, 'https://covers.example/requested.jpg', 'https://covers.example/looked-up.jpg');
-      expect(metadataService.downloadAndSaveCover).toHaveBeenLastCalledWith([{ url: 'https://covers.example/looked-up.jpg' }], 43, 'audio');
-
-      await (service as any).applyJoinedMetadata(
-        44,
-        { ...row, coverPath: null },
-        'https://covers.example/requested.jpg',
-        'https://covers.example/looked-up.jpg',
-      );
-      expect(metadataService.downloadAndSaveCover).toHaveBeenLastCalledWith(
-        [{ url: 'https://covers.example/looked-up.jpg' }, { url: 'https://covers.example/requested.jpg' }],
-        44,
-        'audio',
-      );
-    });
-
-    it('treats a cover picked in the Book Dock as chosen, whatever the lookup found', async () => {
-      const { service, repo } = makeService();
-      repo.findById.mockResolvedValue(
-        makeRow({
-          id: 9,
-          fetchedMetadata: { title: 'Dune', coverUrl: 'https://covers.example/looked-up.jpg' } as BookDockMetadata,
-          selectedMetadata: { title: 'Dune', coverUrl: 'https://covers.example/picked.jpg' } as BookDockMetadata,
-        }),
-      );
-      const finalizeFile = vi.spyOn(service as any, 'finalizeFile').mockResolvedValue({ fileId: 9, fileName: 'f', success: false, message: 'x' });
-
-      await service.finalizeManagedFile(9, {});
-
-      const [row, , , overrides] = finalizeFile.mock.calls[0] as [
-        BookDockFileRow,
-        unknown,
-        unknown,
-        Map<number, { lookedUpCoverUrl?: string | null }>,
-      ];
-      expect(row.selectedMetadata?.coverUrl).toBe('https://covers.example/picked.jpg');
-      expect(overrides.get(9)?.lookedUpCoverUrl).toBeNull();
     });
   });
 

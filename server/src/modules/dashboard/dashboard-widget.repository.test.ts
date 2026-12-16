@@ -247,7 +247,7 @@ describe('DashboardWidgetRepository.getCurrentlyReadingBooks', () => {
       title: 'Dune',
       authors: [],
       progress: 40,
-      hasCover: true,
+      hasCover: false,
       fileId: null,
       fileFormat: null,
       readFileId: null,

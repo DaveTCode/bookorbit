@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import {
   AudiobookChapter,
   BookCommunityRating,
@@ -356,12 +357,14 @@ export class MetadataFetchPipeline {
 
   /** A cover rule only applies to a book that has its medium. */
   private fieldApplies(field: MetadataField, media: CoverMedia): boolean {
+    if (!BOOK_COVERS_ENABLED && (field === 'cover' || field === 'audioCover')) return false;
     if (field === 'cover') return media.hasEbook;
     if (field === 'audioCover') return media.hasAudio;
     return true;
   }
 
   private coverSlotApplies(preferences: MetadataFetchPreferences, scope: FetchScope, medium: CoverMedium): boolean {
+    if (!BOOK_COVERS_ENABLED) return false;
     const field = COVER_FIELD_BY_MEDIUM[medium];
     return this.hasMedium(scope.media, medium) && preferences.fields[field]?.enabled === true && !scope.lockedSlots.has(medium);
   }
@@ -631,6 +634,7 @@ export class MetadataFetchPipeline {
 
     for (const [field, fieldPreference] of Object.entries(preferences.fields) as [MetadataField, FieldPreference][]) {
       if (!fieldPreference.enabled) continue;
+      if (!BOOK_COVERS_ENABLED && (field === 'cover' || field === 'audioCover')) continue;
       if (media && !this.fieldApplies(field, media)) continue;
       for (const providerKey of fieldPreference.providers) {
         if (!eligible.has(providerKey)) continue;

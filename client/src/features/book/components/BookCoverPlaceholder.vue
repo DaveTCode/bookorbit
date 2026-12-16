@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PlaceholderCoverStyle } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type PlaceholderCoverStyle } from '@bookorbit/types'
 import { useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -36,7 +36,7 @@ const props = withDefaults(
 
 const { t, locale } = useI18n()
 const { placeholderCoverStyle } = useDisplaySettings()
-watchPlaceholderFonts()
+if (BOOK_COVERS_ENABLED) watchPlaceholderFonts()
 
 const root = ref<HTMLElement | null>(null)
 const { width, height } = useElementSize(root)
@@ -88,6 +88,7 @@ const markup = computed(() => {
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -- generated SVG; every book string is escaped in the renderer -->
   <span
+    v-if="BOOK_COVERS_ENABLED"
     ref="root"
     class="absolute inset-0 block overflow-hidden"
     data-testid="cover-placeholder-art"

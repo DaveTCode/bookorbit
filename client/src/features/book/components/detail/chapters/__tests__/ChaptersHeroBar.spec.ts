@@ -40,7 +40,7 @@ afterEach(() => {
 })
 
 describe('ChaptersHeroBar', () => {
-  it('shows the audiobook art in its own shape when the book has some', async () => {
+  it('does not request retained audiobook art and keeps the chapter title', async () => {
     const cover = await mountHero(
       book({
         covers: {
@@ -50,21 +50,20 @@ describe('ChaptersHeroBar', () => {
       }),
     )
 
-    expect(cover.attributes('src')).toContain('medium=audio')
-    expect(cover.attributes('style')).toContain('aspect-ratio: 1')
+    expect(cover.exists()).toBe(false)
+    expect(wrapper!.text()).toContain('Ghost Story')
   })
 
-  it('falls back to the usual cover, framed as the server frames it', async () => {
+  it('does not request a retained ebook cover as a fallback', async () => {
     const cover = await mountHero(book({}))
 
-    expect(cover.attributes('src')).not.toContain('medium=')
-    expect(Number(/aspect-ratio: ([\d.]+)/.exec(cover.attributes('style') ?? '')?.[1])).toBeCloseTo(2 / 3)
+    expect(cover.exists()).toBe(false)
   })
 
-  it('treats audiobook art of unknown size as square', async () => {
+  it('does not reserve a jacket slot for retained art of unknown size', async () => {
     const cover = await mountHero(book({ covers: { ebook: null, audio: { source: 'custom', updatedAt: '2026-01-02', width: null, height: null } } }))
 
-    expect(cover.attributes('style')).toContain('aspect-ratio: 1')
+    expect(cover.exists()).toBe(false)
   })
 
   it('says a read-along list is view only and offers no protection to switch', async () => {

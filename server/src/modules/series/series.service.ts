@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 
 import type {
   BooksPage,
@@ -158,6 +159,13 @@ export class SeriesService {
    * keeps answering with the old image. One lookup serves the whole page, whatever its size.
    */
   private async attachCoverVersions(items: SeriesSummary[]): Promise<void> {
+    if (!BOOK_COVERS_ENABLED) {
+      for (const item of items) {
+        item.coverBookIds = [];
+        item.coverVersionByBookId = {};
+      }
+      return;
+    }
     const previewIdsByItem = items.map((item) => [
       ...new Set([
         ...item.volumes.flatMap((slot) => (slot.bookId === null ? [] : [slot.bookId])).slice(0, SERIES_COVER_PREVIEW_LIMIT),

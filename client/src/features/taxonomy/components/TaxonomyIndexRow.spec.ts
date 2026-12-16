@@ -47,23 +47,21 @@ describe('TaxonomyIndexRow', () => {
       return wrapper.findAllComponents(BookCoverArtwork).map((cover) => cover.props('src'))
     }
 
-    it('requests each cover by the version the server names, so a changed cover is a new url', () => {
+    it('ignores legacy representative cover ids and versions', () => {
       const wrapper = mountRow({ coverBookIds: [10, 11], coverVersionByBookId: { 10: 'ebook:v2:-', 11: 'ebook:v1:-' } })
 
-      expect(coverSrcs(wrapper)).toEqual([
-        `/api/v1/books/10/thumbnail?t=${encodeURIComponent('ebook:v2:-')}`,
-        `/api/v1/books/11/thumbnail?t=${encodeURIComponent('ebook:v1:-')}`,
-      ])
+      expect(coverSrcs(wrapper)).toEqual([])
+      expect(wrapper.find('img').exists()).toBe(false)
     })
 
     it('requests the bare path when the server names no versions', () => {
       const wrapper = mountRow({ coverBookIds: [10], coverVersionByBookId: undefined })
 
-      expect(coverSrcs(wrapper)).toEqual(['/api/v1/books/10/thumbnail'])
+      expect(coverSrcs(wrapper)).toEqual([])
     })
 
-    it('draws one generated cover for a name whose books have none', () => {
-      expect(coverSrcs(mountRow({ coverBookIds: [] }))).toEqual([null])
+    it('does not draw a placeholder jacket for a name whose books have none', () => {
+      expect(coverSrcs(mountRow({ coverBookIds: [] }))).toEqual([])
     })
   })
 })

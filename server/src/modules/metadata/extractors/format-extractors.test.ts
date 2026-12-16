@@ -284,11 +284,9 @@ describe('metadata format extractors', () => {
     await expect(new OpfFormatExtractor().extract('/books/empty.opf')).resolves.toBeNull();
   });
 
-  it('opf extractor resolves guide cover href relative to the OPF directory and passes buffer as cover', async () => {
-    const coverBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
-    mockReadFile
-      .mockResolvedValueOnce(
-        `
+  it('opf extractor reads textual metadata without opening the guide cover image', async () => {
+    mockReadFile.mockResolvedValueOnce(
+      `
         <package xmlns="http://www.idpf.org/2007/opf" version="2.0">
           <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
             <dc:title>Cover Test</dc:title>
@@ -298,14 +296,14 @@ describe('metadata format extractors', () => {
           </guide>
         </package>
       ` as any,
-      )
-      .mockResolvedValueOnce(coverBytes as any);
+    );
 
-    const result = await new OpfFormatExtractor().extract('/books/metadata.opf');
+    const result = await new OpfFormatExtractor().extract('/books/metadata.opf', { cover: false });
 
-    expect(result?.cover).toEqual(coverBytes);
+    expect(result?.title).toBe('Cover Test');
+    expect(result?.cover).toBeNull();
     expect(mockReadFile).toHaveBeenNthCalledWith(1, '/books/metadata.opf', 'utf8');
-    expect(mockReadFile).toHaveBeenNthCalledWith(2, '/books/cover.jpg');
+    expect(mockReadFile).toHaveBeenCalledTimes(1);
   });
 
   it('opf extractor returns null cover when the guide cover image file cannot be read', async () => {

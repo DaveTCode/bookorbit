@@ -1215,17 +1215,6 @@ export class BookRepository {
         FROM base_rows base
         WHERE base.series_id IS NOT NULL
       ),
-      series_covers AS (
-        SELECT
-          scc.series_id,
-          scc.library_id,
-          COALESCE(
-            ARRAY_AGG(scc.id ORDER BY scc.rn) FILTER (WHERE scc.rn <= 4),
-            ARRAY[]::int[]
-          ) AS cover_book_ids
-        FROM series_cover_candidates scc
-        GROUP BY scc.series_id, scc.library_id
-      ),
       series_first_volume AS (
         SELECT scc.series_id, scc.library_id, scc.id AS first_volume_book_id
         FROM series_cover_candidates scc
@@ -1264,32 +1253,6 @@ export class BookRepository {
             AND ubs.status IS DISTINCT FROM 'read'
         ) sfu
         WHERE sfu.rn = 1
-      ),
-      series_cover_version_ids AS (
-        SELECT scc.series_id, scc.library_id, scc.id
-        FROM series_cover_candidates scc
-        WHERE scc.rn <= 4
-        UNION
-        SELECT sfv.series_id, sfv.library_id, sfv.first_volume_book_id AS id
-        FROM series_first_volume sfv
-        UNION
-        SELECT slv.series_id, slv.library_id, slv.latest_volume_book_id AS id
-        FROM series_latest_volume slv
-        UNION
-        SELECT sfu.series_id, sfu.library_id, sfu.first_unread_book_id AS id
-        FROM series_first_unread sfu
-      ),
-      series_cover_versions AS (
-        SELECT
-          scvi.series_id,
-          scvi.library_id,
-          COALESCE(JSONB_OBJECT_AGG(scvi.id::text, base.updated_at), '{}'::jsonb) AS cover_updated_at_by_book_id
-        FROM series_cover_version_ids scvi
-        INNER JOIN base_rows base
-          ON base.id = scvi.id
-          AND base.series_id = scvi.series_id
-          AND base.library_id = scvi.library_id
-        GROUP BY scvi.series_id, scvi.library_id
       ),
       representatives AS (
         SELECT DISTINCT ON (${sql.raw(COLLAPSE_GROUP_KEY_SQL)})
@@ -1332,8 +1295,8 @@ export class BookRepository {
           COALESCE(sa.first_collection_position, base.collection_position) AS sort_collection_position,
           sa.book_count,
           sa.read_count,
-          sc.cover_book_ids,
-          scv.cover_updated_at_by_book_id,
+          ARRAY[]::int[] AS cover_book_ids,
+          '{}'::jsonb AS cover_updated_at_by_book_id,
           sfv.first_volume_book_id,
           slv2.latest_volume_book_id,
           sfu2.first_unread_book_id,
@@ -1344,12 +1307,6 @@ export class BookRepository {
         LEFT JOIN series_agg sa
           ON sa.series_id = base.series_id
           AND sa.library_id = base.library_id
-        LEFT JOIN series_covers sc
-          ON sc.series_id = sa.series_id
-          AND sc.library_id = sa.library_id
-        LEFT JOIN series_cover_versions scv
-          ON scv.series_id = sa.series_id
-          AND scv.library_id = sa.library_id
         LEFT JOIN series_first_volume sfv
           ON sfv.series_id = base.series_id
           AND sfv.library_id = base.library_id
@@ -2486,7 +2443,7 @@ export class BookRepository {
       title: r.title,
       coverAspectRatio: normalizeCoverAspectRatio(r.coverAspectRatio),
       updatedAt: r.updatedAt?.toISOString() ?? null,
-      hasCover: r.coverSource !== null,
+      hasCover: false,
       authors: authorsByBook.get(r.id) ?? [],
       isAudiobook: r.primaryFormat != null ? isAudioFormat(r.primaryFormat) : false,
       isComic: r.primaryFormat != null ? isComicFormat(r.primaryFormat) : false,

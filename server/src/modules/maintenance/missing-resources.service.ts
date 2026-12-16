@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
-import { COVER_MEDIA } from '@bookorbit/types';
+import { BOOK_COVERS_ENABLED, COVER_MEDIA } from '@bookorbit/types';
 import { ConfigService } from '@nestjs/config';
 import { rm, stat } from 'fs/promises';
 import { join } from 'path';
@@ -67,6 +67,7 @@ export class MissingResourcesService {
   }
 
   async startSweep(user: RequestUser): Promise<CoverSweep> {
+    if (!BOOK_COVERS_ENABLED) throw new BadRequestException('Book covers are not supported by this catalog');
     if (this.store.isRunning(user.id)) throw new ConflictException('A cover sweep is already running');
     const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
     const record = this.store.start(user.id, libraryIds);
@@ -174,6 +175,7 @@ export class MissingResourcesService {
   }
 
   async cleanBrokenCovers(user: RequestUser, dto: MissingResourceCleanupDto): Promise<MissingResourceCleanupResult> {
+    if (!BOOK_COVERS_ENABLED) throw new BadRequestException('Book covers are not supported by this catalog');
     const event = 'maintenance.clean_broken_covers';
     const startedAt = Date.now();
     const record = this.requireCompletedSweep(user);
@@ -221,6 +223,7 @@ export class MissingResourcesService {
   }
 
   async cleanOrphanedCoverDirs(user: RequestUser, dto: MissingResourceCleanupDto): Promise<MissingResourceCleanupResult> {
+    if (!BOOK_COVERS_ENABLED) throw new BadRequestException('Book covers are not supported by this catalog');
     const event = 'maintenance.clean_orphaned_covers';
     const startedAt = Date.now();
     const record = this.requireCompletedSweep(user);

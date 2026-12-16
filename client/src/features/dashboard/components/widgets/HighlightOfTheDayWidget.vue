@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { Highlighter, ExternalLink } from '@lucide/vue'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger } from 'reka-ui'
@@ -93,7 +94,7 @@ const preview = computed(() => {
         :to="{ name: 'book-detail', params: { bookId: data.bookId }, query: { tab: 'highlights', annotationId: data.annotationId } }"
         class="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg pb-1 ps-1 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
-        <BookCoverSurface size="mini" class="book-cover-surface--spine-fitted h-9 w-6 shrink-0 overflow-hidden rounded-xs">
+        <BookCoverSurface v-if="BOOK_COVERS_ENABLED" size="mini" class="book-cover-surface--spine-fitted h-9 w-6 shrink-0 overflow-hidden rounded-xs">
           <BookCoverArtwork
             :src="coverUrl(data.bookId, 'thumbnail', data.coverVersion)"
             :has-cover="data.hasCover"

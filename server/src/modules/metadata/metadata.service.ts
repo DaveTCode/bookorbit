@@ -1,4 +1,11 @@
-import { ISSUE_LABEL_MAX_LENGTH, type IssueNameReading, type RegexMetadataFields, type SeriesKind, seriesUnitClass } from '@bookorbit/types';
+import {
+  BOOK_COVERS_ENABLED,
+  ISSUE_LABEL_MAX_LENGTH,
+  type IssueNameReading,
+  type RegexMetadataFields,
+  type SeriesKind,
+  seriesUnitClass,
+} from '@bookorbit/types';
 import { issueDateColumns, touchesPublishedDate, withIssueDetails } from '../../common/utils/published-date-precision.utils';
 import { IssueNamingService } from './issue-naming/issue-naming.service';
 import {
@@ -605,6 +612,7 @@ export class MetadataService {
     options: { userChosen?: boolean } = {},
   ): Promise<boolean> {
     const event = 'metadata.cover_download';
+    if (!BOOK_COVERS_ENABLED) return false;
     const startedAt = Date.now();
     const checkShape = options.userChosen !== true;
     this.logger.debug(`[${event}] [start] bookId=${bookId} medium=${medium} choices=${choices.length} - cover download started`);
@@ -710,6 +718,7 @@ export class MetadataService {
   }
 
   async saveExtractedCoverBytes(bookId: number, bytes: Buffer, medium?: CoverMedium): Promise<void> {
+    if (!BOOK_COVERS_ENABLED) return;
     const target = medium ?? (await this.coverStore.chooseWriteMedium(bookId, bytes));
     if (await this.persistCover(bookId, target, bytes, true, 'dock')) await this.scoreService.calculateAndSave(bookId);
   }
@@ -722,6 +731,7 @@ export class MetadataService {
     options?: { replaceCustom?: boolean },
   ): Promise<boolean> {
     const event = 'metadata.cover_refresh';
+    if (!BOOK_COVERS_ENABLED) return false;
     const startedAt = Date.now();
     if (!this.extractionService.supports(format)) {
       this.logger.debug(
@@ -1535,6 +1545,7 @@ export class MetadataService {
    * and fetched covers).
    */
   private async persistCover(bookId: number, medium: CoverMedium, bytes: Buffer, overwrite: boolean, origin: BookCoverOrigin): Promise<boolean> {
+    if (!BOOK_COVERS_ENABLED) return false;
     return this.coverStore.saveExtracted(bookId, medium, bytes, { origin, overwrite });
   }
 
@@ -1545,6 +1556,7 @@ export class MetadataService {
 
   /** An OPF image belongs to no medium, so on a book with both media its shape picks the slot. */
   private async persistSourceCover(bookId: number, format: string, bytes: Buffer): Promise<boolean> {
+    if (!BOOK_COVERS_ENABLED) return false;
     if (format === 'opf') {
       const medium = await this.coverStore.chooseSidecarMedium(bookId, bytes);
       return this.persistCover(bookId, medium, bytes, true, 'opf');

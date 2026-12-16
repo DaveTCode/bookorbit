@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { COVER_MEDIA, isAudioFormat, type CoverMedium } from '@bookorbit/types';
+import { BOOK_COVERS_ENABLED, COVER_MEDIA, isAudioFormat, type CoverMedium } from '@bookorbit/types';
 import { readFile, stat } from 'fs/promises';
 import { basename } from 'path';
 
@@ -70,6 +70,7 @@ export class CoverSlotReconciler implements OnModuleDestroy {
    * listed book's run has finished; failures are logged, never thrown.
    */
   enqueue(bookIds: Iterable<number>, options: CoverReconcileOptions = {}): Promise<void> {
+    if (!BOOK_COVERS_ENABLED) return Promise.resolve();
     if (this.stopped) return Promise.resolve();
     const waits: Promise<void>[] = [];
     for (const bookId of new Set(bookIds)) {
@@ -95,6 +96,7 @@ export class CoverSlotReconciler implements OnModuleDestroy {
   }
 
   async reconcile(bookId: number, options: CoverReconcileOptions = {}): Promise<CoverReconcileResult> {
+    if (!BOOK_COVERS_ENABLED) return { libraryId: null, changed: false, filled: [] };
     const input = await this.store.reconcileInput(bookId);
     if (!input) return { libraryId: null, changed: false, filled: [] };
     const { context, sources } = input;
@@ -106,6 +108,7 @@ export class CoverSlotReconciler implements OnModuleDestroy {
 
   /** Lets a later reconcile prune extracted slots that stayed dormant for a day. */
   async enqueueExpiredDormant(libraryId: number): Promise<void> {
+    if (!BOOK_COVERS_ENABLED) return;
     const cutoff = new Date(Date.now() - DORMANT_PRUNE_AFTER_MS);
     const bookIds = await this.store.bookIdsWithExpiredDormantSlots(libraryId, cutoff, EXPIRED_DORMANT_BATCH_SIZE);
     if (bookIds.length > 0) await this.enqueue(bookIds);

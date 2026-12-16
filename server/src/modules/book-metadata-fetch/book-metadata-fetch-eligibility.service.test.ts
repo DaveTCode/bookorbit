@@ -177,21 +177,21 @@ describe('BookMetadataFetchEligibilityService', () => {
     }
   });
 
-  it('counts the audiobook cover as missing only for a book whose cover media include audio', () => {
+  it('ignores legacy audiobook cover triggers even for books with audio', () => {
     const config = baseConfig();
     config.conditions.missingFields.enabled = true;
     config.conditions.missingFields.fields = ['audioCover'];
 
-    expect(service.isEligible({ ...baseBook(), hasAudioCoverMedia: true, hasAudioCover: false }, config)).toBe(true);
+    expect(service.isEligible({ ...baseBook(), hasAudioCoverMedia: true, hasAudioCover: false }, config)).toBe(false);
     expect(service.isEligible({ ...baseBook(), hasAudioCoverMedia: true, hasAudioCover: true }, config)).toBe(false);
     expect(service.isEligible({ ...baseBook(), hasAudioCoverMedia: false, hasAudioCover: false }, config)).toBe(false);
   });
 
-  it('keeps the cover trigger meaning no cover at all, so an empty audio slot alone does not queue a book', () => {
+  it('ignores legacy cover triggers when no stored cover exists', () => {
     const config = baseConfig();
     config.conditions.missingFields.enabled = true;
     config.conditions.missingFields.fields = ['cover'];
 
-    expect(service.isEligible({ ...baseBook(), hasAudioCoverMedia: true, hasAudioCover: false }, config)).toBe(false);
+    expect(service.isEligible({ ...baseBook(), coverSource: null, hasAudioCoverMedia: true, hasAudioCover: false }, config)).toBe(false);
   });
 });

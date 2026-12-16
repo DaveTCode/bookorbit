@@ -25,7 +25,6 @@ import {
 import { withoutHiddenLibraries } from '../../common/library-visibility/library-visibility';
 import type { RequestUser } from '../../common/types/request-user';
 import { issueDateColumns } from '../../common/utils/published-date-precision.utils';
-import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { BookService } from '../book/book.service';
 import { LibraryService } from '../library/library.service';
 import { IssueNamingRepository, type IssueWrite } from '../metadata/issue-naming/issue-naming.repository';
@@ -35,7 +34,6 @@ import { type IssueGroupRow, type IssueRow, MagazineRepository } from './magazin
 import { SeriesRepository } from './series.repository';
 import { askedNumber, clearestExample, datedPartOf } from './utils/issue-question.utils';
 
-const YEAR_COVERS = 3;
 /** Undated names read to count the questions about them. Past it the page says how many lack a date and no more, and the dates window counts a minimum. */
 const QUESTION_NAME_LIMIT = 5_000;
 /** Names read to see how the dated issues are named, which a person can then correct for all of them. */
@@ -52,13 +50,12 @@ export class MagazineService {
     private readonly repository: MagazineRepository,
     private readonly seriesRepository: SeriesRepository,
     private readonly libraryService: LibraryService,
-    private readonly coverStore: BookCoverStore,
     private readonly issueNaming: IssueNamingService,
     private readonly issueNames: IssueNamingRepository,
     private readonly bookService: BookService,
   ) {}
 
-  /** What a list row of a magazine shows instead of a ladder. Cover versions are the caller's. */
+  /** What a list row of a magazine shows instead of a ladder. */
   async describeRows(user: RequestUser, seriesIds: readonly number[], libraryIds: number[]): Promise<Map<number, MagazineRowFields>> {
     if (seriesIds.length === 0) return new Map();
     const visible = this.visibleWhere(user, libraryIds);
@@ -67,7 +64,7 @@ export class MagazineService {
       this.repository.findLibraryNames(seriesIds, visible),
     ]);
     const latestIds = seriesIds.flatMap((seriesId) => newest.get(seriesId)?.[0]?.bookId ?? []);
-    const [issues, covers] = await Promise.all([this.issuesFor(user, seriesIds, latestIds), this.repository.findNewestCovers(newest, visible)]);
+    const issues = await this.issuesFor(user, seriesIds, latestIds);
     return new Map(
       seriesIds.map((seriesId) => {
         const books = newest.get(seriesId) ?? [];
@@ -75,7 +72,7 @@ export class MagazineService {
           seriesId,
           {
             latestIssue: books[0] ? (issues.get(seriesId)?.get(books[0].bookId) ?? null) : null,
-            coverBookIds: covers.get(seriesId) ?? [],
+            coverBookIds: [],
             libraryNames: libraryNames.get(seriesId) ?? [],
           },
         ];
@@ -151,15 +148,15 @@ export class MagazineService {
       this.repository.findIssueFiles({ seriesId, libraryIds, visible, scope, page, size }),
     ]);
     const ids = rows.map((row) => row.bookId);
-    const [versions, readings] = await Promise.all([this.coverStore.versionsFor(ids), this.readIssues(seriesId, magazine.name, ids)]);
+    const readings = await this.readIssues(seriesId, magazine.name, ids);
     const items = rows.map((row): IssueDateRow => {
       const reading = readings.get(row.bookId);
       const undated = row.issue.date === null;
       const numberLocked = row.lockedFields.includes('seriesIndex') || row.lockedFields.includes('seriesName');
       return {
         bookId: row.bookId,
-        coverVersion: versions.get(row.bookId) ?? null,
-        hasCover: row.hasCover,
+        coverVersion: null,
+        hasCover: false,
         fileName: row.relPath ? basename(row.relPath) : (row.title ?? ''),
         issue: row.issue,
         dateLocked: row.lockedFields.includes('publishedYear'),
@@ -306,10 +303,10 @@ export class MagazineService {
     bookIds: readonly number[],
   ): Promise<Map<number, Map<number, SeriesIssue>>> {
     const ids = [...new Set(bookIds)];
-    const [rows, versions] = await Promise.all([this.repository.findIssues(seriesIds, ids, user.id), this.coverStore.versionsFor(ids)]);
-    const withCover = (issues: Map<number, IssueRow>) =>
-      new Map([...issues].map(([bookId, row]) => [bookId, { ...row, coverVersion: versions.get(bookId) ?? null }]));
-    return new Map([...rows].map(([seriesId, issues]) => [seriesId, withCover(issues)]));
+    const rows = await this.repository.findIssues(seriesIds, ids, user.id);
+    const withoutCovers = (issues: Map<number, IssueRow>) =>
+      new Map([...issues].map(([bookId, row]) => [bookId, { ...row, hasCover: false, coverVersion: null }]));
+    return new Map([...rows].map(([seriesId, issues]) => [seriesId, withoutCovers(issues)]));
   }
 
   private async requireMagazine(seriesId: number) {
@@ -335,25 +332,14 @@ export class MagazineService {
   }
 }
 
-/** The issues a year's row names: its ends, its newest covers and what to read next. */
+/** The issues a year's row names: its ends and what to read next. */
 function namedIssues(group: IssueGroupRow): number[] {
   const { bookIds } = group;
-  return [bookIds[0]!, lastDatedIssue(group), ...newestCovers(group), nextOf(group)].filter((id): id is number => id !== null);
+  return [bookIds[0]!, lastDatedIssue(group), nextOf(group)].filter((id): id is number => id !== null);
 }
 
 function lastDatedIssue({ bookIds, preciseDateCount }: IssueGroupRow): number {
   return bookIds[(preciseDateCount || bookIds.length) - 1]!;
-}
-
-function newestCovers({ bookIds, hasCover, preciseDateCount }: IssueGroupRow): number[] {
-  const covers: number[] = [];
-  for (const [start, end] of [
-    [0, preciseDateCount],
-    [preciseDateCount, bookIds.length],
-  ] as const) {
-    for (let index = end - 1; index >= start && covers.length < YEAR_COVERS; index--) if (hasCover[index]) covers.push(bookIds[index]!);
-  }
-  return covers;
 }
 
 function nextOf({ bookIds, statuses }: IssueGroupRow): number | null {
@@ -374,7 +360,7 @@ function toIssueGroup(group: IssueGroupRow, details: ReadonlyMap<number, SeriesI
     runs: toStatusRuns(group.statuses),
     first: issueOf(group.bookIds[0]!),
     last: issueOf(lastDatedIssue(group)),
-    covers: newestCovers(group).map((bookId) => ({ bookId, coverVersion: details.get(bookId)?.coverVersion ?? null })),
+    covers: [],
     next: next === null ? null : (details.get(next) ?? null),
   };
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, X } from '@lucide/vue'
@@ -63,7 +64,7 @@ function handleDismiss() {
 <template>
   <div class="flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-2xl backdrop-blur-md">
     <img
-      v-if="!coverFailed"
+      v-if="BOOK_COVERS_ENABLED && !coverFailed"
       :src="coverSrc"
       alt=""
       class="h-16 w-11 shrink-0 rounded-md border border-border/60 object-cover"

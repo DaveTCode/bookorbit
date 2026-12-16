@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookImage } from '@lucide/vue'
@@ -55,7 +56,7 @@ const portraitSrc = computed(() => {
 })
 
 const coverSrc = computed(() => {
-  if (!props.coverFallback || portraitSrc.value || coverFailed.value) return ''
+  if (!BOOK_COVERS_ENABLED || !props.coverFallback || portraitSrc.value || coverFailed.value) return ''
   const bookId = props.author.coverBookId
   return bookId ? coverUrl(bookId, 'thumbnail', props.author.coverVersion) : ''
 })

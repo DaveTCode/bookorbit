@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpRight, Check, FileText, Image, Minus, Paperclip, Tags, X } from '@lucide/vue'
@@ -182,7 +183,7 @@ function fileDetail(file: BookRequestReviewFile): string {
           <p class="mt-3.5 mb-1.5 text-xs font-semibold text-foreground">{{ t('bookRequests.review.editionTitle') }}</p>
           <div class="flex items-start gap-3">
             <img
-              v-if="showCover"
+              v-if="BOOK_COVERS_ENABLED && showCover"
               :src="coverUrl ?? undefined"
               :alt="t('bookRequests.review.importedCover')"
               class="h-[60px] w-10 shrink-0 rounded-xs border border-border object-cover"

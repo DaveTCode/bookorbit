@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Barcode, Link } from '@lucide/vue'
@@ -52,12 +53,16 @@ function handleSelect() {
 <template>
   <button
     type="button"
-    class="relative grid w-full grid-cols-[2.875rem_minmax(0,1fr)_auto] gap-x-2.5 rounded-lg border p-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+    class="relative grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 rounded-lg border p-2 text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
     :class="selected ? 'border-primary/45 bg-primary/10' : 'border-transparent hover:bg-muted/70'"
     :aria-current="selected ? 'true' : undefined"
     @click="handleSelect"
   >
-    <span class="relative block w-full self-start overflow-hidden rounded-[5px] bg-muted ring-1 ring-border" :style="{ aspectRatio: coverRatio }">
+    <span
+      v-if="BOOK_COVERS_ENABLED"
+      class="relative block w-full self-start overflow-hidden rounded-[5px] bg-muted ring-1 ring-border"
+      :style="{ aspectRatio: coverRatio }"
+    >
       <img v-if="coverUrl" :src="coverUrl" alt="" class="size-full object-contain" loading="lazy" @error="hideOnError" />
       <BookCoverPlaceholder v-else :title="title" :author-line="authorLine" :is-audio="coverRatio === '1/1'" :seed="title" />
     </span>

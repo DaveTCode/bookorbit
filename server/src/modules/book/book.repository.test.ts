@@ -927,7 +927,7 @@ describe('BookRepository', () => {
         title: 'Dune',
         coverAspectRatio: '2/3',
         updatedAt: null,
-        hasCover: true,
+        hasCover: false,
         authors: ['Frank Herbert'],
         isAudiobook: true,
         isComic: false,
@@ -1001,7 +1001,7 @@ describe('BookRepository', () => {
     const result = await repo.findRecommendationTitlesByBookIds([6]);
 
     expect(result).toEqual([
-      { id: 6, title: 'Audio Case', coverAspectRatio: '2/3', updatedAt: null, hasCover: true, authors: [], isAudiobook: true, isComic: false },
+      { id: 6, title: 'Audio Case', coverAspectRatio: '2/3', updatedAt: null, hasCover: false, authors: [], isAudiobook: true, isComic: false },
     ]);
   });
 
@@ -1015,7 +1015,7 @@ describe('BookRepository', () => {
     const result = await repo.findRecommendationTitlesByBookIds([8]);
 
     expect(result).toEqual([
-      { id: 8, title: 'Comic Case', coverAspectRatio: '1/1', updatedAt: null, hasCover: true, authors: [], isAudiobook: false, isComic: true },
+      { id: 8, title: 'Comic Case', coverAspectRatio: '1/1', updatedAt: null, hasCover: false, authors: [], isAudiobook: false, isComic: true },
     ]);
   });
 
@@ -1052,7 +1052,7 @@ describe('BookRepository', () => {
         title: 'Dune',
         coverAspectRatio: '2/3',
         updatedAt: null,
-        hasCover: true,
+        hasCover: false,
         authors: ['Frank Herbert'],
         isAudiobook: true,
         isComic: false,
