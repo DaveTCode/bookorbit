@@ -4,10 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
 import { Bookmark, BookmarkCheck, BookOpen, FileSpreadsheet, Pencil, RefreshCw, Telescope, Upload, X } from '@lucide/vue'
-import VirtualBookGrid from '@/features/book/components/VirtualBookGrid.vue'
 import BookListRow from '@/features/book/components/BookListRow.vue'
-import VirtualBookTable from '@/features/book/components/VirtualBookTable.vue'
-import TableColumnPanel from '@/features/book/components/TableColumnPanel.vue'
 import BookQuickView from '@/features/book/components/BookQuickView.vue'
 import FilterPanel from '@/features/book/components/sort-filter/FilterPanel.vue'
 import SortPanel from '@/features/book/components/sort-filter/SortPanel.vue'
@@ -18,16 +15,10 @@ import BrowseHeaderFacts from '@/components/browse-header/BrowseHeaderFacts.vue'
 import BrowseSearchField from '@/components/browse-header/BrowseSearchField.vue'
 import BrowseSortControl from '@/components/browse-header/BrowseSortControl.vue'
 import BrowseFilterControl from '@/components/browse-header/BrowseFilterControl.vue'
-import BrowseInlineGroup from '@/components/browse-header/BrowseInlineGroup.vue'
-import FormatFacetChips from '@/components/browse-header/FormatFacetChips.vue'
-import BrowseViewControls from '@/components/browse-header/BrowseViewControls.vue'
 import BrowsePageMenu from '@/components/browse-header/BrowsePageMenu.vue'
 import BrowseScanButton from '@/components/browse-header/BrowseScanButton.vue'
-import { barDivider, formatChipFacets, outlineButton, type BrowseHeaderFact } from '@/components/browse-header/browse-header'
-import { useBookCountFacts } from '@/components/browse-header/useBookCountFacts'
-import { entityCount, type CountableEntity } from '@/lib/entity-count'
+import { barDivider, outlineButton, type BrowseHeaderFact } from '@/components/browse-header/browse-header'
 import { cn } from '@/lib/utils'
-import ViewHeaderDisplayControls from '@/components/view-header/ViewHeaderDisplayControls.vue'
 import BookUploadModal from '@/features/library/components/BookUploadModal.vue'
 import { useBookGenerationSelection } from '@/features/book-generation/composables/useBookGeneration'
 import SelectionActionBar from '@/components/SelectionActionBar.vue'
@@ -41,44 +32,34 @@ import MetadataExportDialog from '@/features/book/components/MetadataExportDialo
 import SendBookDialog from '@/features/email/components/SendBookDialog.vue'
 import SaveAsSmartScopeDialog from '@/features/smart-scope/components/SaveAsSmartScopeDialog.vue'
 import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
-import JumpRail from '@/features/book/components/JumpRail.vue'
 import type { BookCard } from '@bookorbit/types'
-import { useBookViewWindow } from '@/features/book/composables/useBookViewWindow'
+import { useBookPage } from '@/features/book/composables/useBookPage'
 import { useViewSearch } from '@/features/book/composables/useViewSearch'
-import { useSeriesCollapsePreference } from '@/features/book/composables/useSeriesCollapsePreference'
-import { useEffectiveSeriesCollapse } from '@/features/book/composables/useEffectiveSeriesCollapse'
 
 import { useBookEvents } from '@/features/book/composables/useBookEvents'
 import { useBookMergeSync } from '@/features/book/composables/useBookMergeSync'
 import { useBookLinkSync } from '@/features/book/composables/useBookLinkSync'
 import { useBookNavigation } from '@/features/book/composables/useBookNavigation'
-import { useLiveScanBooks } from '@/features/scanner/composables/useLiveScanBooks'
 import { useLibraryScan } from '@/features/scanner/composables/useLibraryScan'
 import { useFilterPanel } from '@/features/book/composables/useFilterPanel'
 import { useFilterTokens } from '@/features/book/composables/useFilterTokens'
 import { useSortBarLabels } from '@/features/book/composables/useSortFields'
-import { useLibraryFacets } from '@/features/library/composables/useLibraryFacets'
 import { useLibraryHeaderFacts } from '@/features/library/composables/useLibraryHeaderFacts'
 import { useLibraryContentRefresh } from '@/features/library/composables/useLibraryContentRefresh'
-import { formatFilterValueLabel, sortFieldLabel } from '@/features/book/lib/filter-labels'
+import { sortFieldLabel } from '@/features/book/lib/filter-labels'
 import { formatBytes } from '@/lib/formatting'
 import { formatRelativeTimeFromNow } from '@/i18n/formatters'
-import { useEffectiveViewMode } from '@/composables/useEffectiveViewMode'
-import { useViewDisplaySettings } from '@/composables/useViewDisplaySettings'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useLibraryUploadEvents } from '@/features/library/composables/useLibraryUploadEvents'
 import { useScrollRestoreOnActivate } from '@/features/book/composables/useScrollRestoreOnActivate'
-import { useScanProgress } from '@/features/scanner/composables/useScanProgress'
+import { getSocket, useScanProgress } from '@/features/scanner/composables/useScanProgress'
 import { useViewSort } from '@/features/book/composables/useViewSort'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
-import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useBookViewContext } from '@/features/book/composables/useBookViewContext'
 import { useBookTableShell } from '@/features/book/composables/useBookTableShell'
-import { useInfiniteScrollSentinel } from '@/composables/useInfiniteScrollSentinel'
-import { useSavedViews, type SavedView } from '@/features/book/composables/useSavedViews'
-import type { BookLinksChangedEvent, BookMergedEvent, GroupRule, Rule, SortSpec } from '@bookorbit/types'
+import type { BookLinksChangedEvent, BookMergedEvent, GroupRule, SortSpec, ScanBooksAddedEvent } from '@bookorbit/types'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import { type QuerySelectionState } from '@/features/book/composables/useBookBulkActions'
 
@@ -89,15 +70,12 @@ const LinkBooksSheet = defineAsyncComponent(() => import('@/features/book/compon
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { viewMode, effectiveViewMode } = useEffectiveViewMode()
 const { libraries, loaded: librariesLoaded } = useLibraries()
 const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 
 const libraryId = shallowRef<number | null>(route.params.id ? Number(route.params.id) : null)
 const currentLibrary = computed(() => libraries.value.find((l) => l.id === libraryId.value))
 const currentCoverAspectRatio = computed(() => currentLibrary.value?.coverAspectRatio ?? DEFAULT_COVER_ASPECT_RATIO)
-const { coverSize, gridGap } = useViewDisplaySettings('library', libraryId, currentCoverAspectRatio)
-const { tableDensity, showJumpRails } = useDisplaySettings()
 
 const libraryNotFound = computed(() => librariesLoaded.value && libraryId.value !== null && !currentLibrary.value)
 const title = computed(() => currentLibrary.value?.name ?? t('views.library.title'))
@@ -110,28 +88,15 @@ usePageTitle(pageTitle)
 
 provide(COVER_ASPECT_RATIO_KEY, currentCoverAspectRatio)
 
-const { getEffectivePreference, setPreference, prefs } = useSeriesCollapsePreference()
-const collapseEnabledRef = ref(libraryId.value !== null ? getEffectivePreference({ libraryId: libraryId.value }) : false)
 const selectionMode = ref(false)
-const effectiveCollapseEnabled = useEffectiveSeriesCollapse(collapseEnabledRef, selectionMode)
-
-watch(libraryId, (id) => {
-  collapseEnabledRef.value = id !== null ? getEffectivePreference({ libraryId: id }) : false
-})
-
-watch(prefs, () => {
-  collapseEnabledRef.value = libraryId.value !== null ? getEffectivePreference({ libraryId: libraryId.value }) : false
-})
 
 const { searchQuery, debouncedQuery, clearSearch } = useViewSearch()
 const mainRef = ref<HTMLElement | null>(null)
 
 const {
   booksProxy: books,
-  slots,
   total,
-  bookTotal,
-  workTotal,
+  page,
   loading,
   initialized: booksInitialized,
   error,
@@ -140,40 +105,25 @@ const {
   randomSortActive,
   reshuffle,
   reset: resetBooks,
+  retry,
   updateBooks,
-  contiguousPrefix,
-  hasMorePrefix,
-  loadMorePrefix,
-  handleRange,
-  handleFirstVisibleIndex,
-  registerScroller,
-  handleJump,
-  buckets,
-  bucketKind,
-  primarySortField,
-  temporalGranularity,
-  railCapacity,
-  refreshBuckets,
-  railVisible,
-  activeBucketKey,
-  letterTemplate,
-  railGutterReserved,
-  releaseRailGutter,
-} = useBookViewWindow({
-  scopeId: libraryId,
-  listEndpoint: (id) => `/api/v1/libraries/${id}/books`,
-  bucketsEndpoint: (id) => `/api/v1/libraries/${id}/books/jump-buckets`,
-  viewMode: effectiveViewMode,
-  railEnabled: showJumpRails,
-  railViewport: mainRef,
-  collapseEnabled: effectiveCollapseEnabled,
-  collapseLinked: true,
+  hasNext,
+  hasPrevious,
+  next,
+  previous,
+} = useBookPage({
+  endpoint: computed(() => (libraryId.value !== null ? `/api/v1/libraries/${libraryId.value}/books` : null)),
   q: debouncedQuery,
 })
 const { onLibraryUploadCompleted } = useLibraryUploadEvents()
 useScrollRestoreOnActivate(mainRef)
 const { setBookContext } = useBookNavigation()
-useBookViewContext(slots, total, loadMorePrefix)
+useBookViewContext(
+  books,
+  computed(() => books.value.length),
+  () => undefined,
+)
+watch(page, () => mainRef.value?.scrollTo({ top: 0 }))
 
 const FILTER_STORAGE_PREFIX = 'bookorbit:filter:library:'
 function getFilterKey(id: number) {
@@ -185,84 +135,9 @@ const hasSavedFilter = computed(() => savedFilter.value !== undefined)
 const isFilterSaved = computed(() => filter.value !== undefined && JSON.stringify(filter.value) === JSON.stringify(savedFilter.value))
 
 const { sortModel, isDefaultSort } = useViewSort(sort, 'library', libraryId)
-const { allSavedViews, saveView, renameView, deleteView, duplicateView, toggleFavorite, importViews } = useSavedViews('library', libraryId)
 
-function handleSaveCurrentView(name: string) {
-  if (!tableRef.value) return
-  saveView({
-    name,
-    layout: tableRef.value.currentLayout,
-    sort: sort.value,
-    filter: filter.value,
-  })
-}
-
-function handleApplySavedView(view: SavedView) {
-  tableRef.value?.applyPreset(view.layout, view.sort)
-  filter.value = view.filter ? JSON.parse(JSON.stringify(view.filter)) : undefined
-}
-
-function handleRenameSavedView(id: string, name: string) {
-  renameView(id, name)
-}
-
-function handleDeleteSavedView(id: string) {
-  deleteView(id)
-}
-
-function handleDuplicateSavedView(id: string) {
-  duplicateView(id)
-}
-
-function handleToggleSavedViewFavorite(id: string) {
-  toggleFavorite(id)
-}
-
-function downloadBackup(filename: string, payload: unknown) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
-}
-
-function handleExportTableBackup() {
-  downloadBackup(`library-table-backup-${libraryId.value ?? 'shared'}.json`, {
-    version: 1,
-    presets: tableRef.value?.allPresets.filter((preset) => !preset.isBuiltIn) ?? [],
-    savedViews: allSavedViews.value,
-  })
-}
-
-async function handleImportTableBackup(file: File) {
-  const raw = await file.text()
-  const parsed = JSON.parse(raw) as { presets?: unknown[]; savedViews?: unknown[] }
-  const importedPresets = handleImportPresetBackup((parsed.presets ?? []) as never)
-  const importedViews = importViews((parsed.savedViews ?? []) as SavedView[])
-  if (importedPresets === 0 && importedViews === 0) return
-}
-
-function handleQuickFilter(rule: Rule) {
-  filter.value = filter.value
-    ? {
-        type: 'group',
-        join: 'AND',
-        rules: [...filter.value.rules, rule],
-      }
-    : {
-        type: 'group',
-        join: 'AND',
-        rules: [rule],
-      }
-}
-
-function handleTableDensityChange(value: 'compact' | 'comfortable' | 'roomy') {
-  tableDensity.value = value
-}
-
-function handleSelectAllLoaded(checked: boolean) {
+function handleSelectAllLoaded() {
+  const checked = !books.value.every((book) => isSelected(book.id))
   const ids = books.value.filter((book) => !book.collapsedSeries).map((book) => book.id)
   if (checked) {
     selectAll(ids)
@@ -282,10 +157,7 @@ function activateQuerySelection() {
     filter: filter.value,
     q: debouncedQuery.value || undefined,
     sort: sort.value,
-    // The grid folds linked editions, so the selection acts on the edition each card shows (E24).
-    collapseLinked: true,
-    total: workTotal.value,
-    editionTotal: bookTotal.value,
+    total: total.value,
   }
   showQuerySelectionBanner.value = false
 }
@@ -331,16 +203,18 @@ function forgetSavedFilter() {
 const { subscribeLibrary, getProgress, isScanning } = useScanProgress()
 /** New books a scan or upload has streamed into this page; each batch makes the header recount. */
 const liveAddedCount = ref(0)
-const { newBookIds, start: startLiveScan, stop: stopLiveScan } = useLiveScanBooks(libraryId, books, liveAddedCount)
+function handleScanBooksAdded(event: ScanBooksAddedEvent) {
+  if (event.libraryId === libraryId.value) liveAddedCount.value += event.books.length
+}
+const scanSocket = getSocket()
+scanSocket.on('scan:books:added', handleScanBooksAdded)
+onUnmounted(() => scanSocket.off('scan:books:added', handleScanBooksAdded))
 
 watch(
   libraryId,
   (id) => {
     if (id !== null) {
       subscribeLibrary(id)
-      startLiveScan()
-    } else {
-      stopLiveScan()
     }
   },
   { immediate: true },
@@ -358,21 +232,11 @@ const localSortModel = computed({
 
 const {
   tokens: filterTokens,
-  selectedFormats,
   ruleCount: filterRuleCount,
   join: filterJoin,
   setJoin: setFilterJoin,
   removeToken: removeFilterToken,
-  toggleFormat,
 } = useFilterTokens(filter)
-
-const { facets, refresh: refreshFacets } = useLibraryFacets(libraryId, filter, debouncedQuery)
-const formatFacets = computed(() => facets.value?.formats ?? [])
-const filterMatchCount = computed(() => facets.value?.workTotal ?? null)
-const filterValueCounts = computed(() => ({ format: Object.fromEntries(formatFacets.value.map((facet) => [facet.format, facet.workCount])) }))
-const chipFormatFacets = computed(() => formatChipFacets(formatFacets.value, selectedFormats.value))
-const showFormatFacets = computed(() => chipFormatFacets.value.length > 1 || selectedFormats.value.length > 0)
-const selectedFormatsLabel = computed(() => (selectedFormats.value.length > 0 ? selectedFormats.value.map(formatFilterValueLabel).join(', ') : null))
 const isNarrowed = computed(() => filterRuleCount.value > 0 || debouncedQuery.value.trim().length > 0)
 
 const canManageLibraries = computed(() => hasPermission('manage_libraries'))
@@ -384,12 +248,11 @@ const { sizeBytes, lastScanAt, refresh: refreshHeaderFacts } = useLibraryHeaderF
 const libraryScanning = computed(() => libraryId.value !== null && isScanning(libraryId.value))
 
 function reloadAfterLibraryChange() {
-  refreshBuckets()
   void refreshHeaderFacts()
 }
 
 function recountLibrary() {
-  void refreshFacets()
+  void resetBooks()
 }
 
 useLibraryContentRefresh({
@@ -400,14 +263,8 @@ useLibraryContentRefresh({
   reload: reloadAfterLibraryChange,
 })
 
-const { bookCountFacts } = useBookCountFacts()
-const libraryCounts = computed<CountableEntity | undefined>(() =>
-  facets.value ? { bookCount: facets.value.libraryTotal, workCount: facets.value.libraryWorkTotal } : currentLibrary.value,
-)
-const narrowedCount = computed(() => (isNarrowed.value ? (facets.value?.workTotal ?? null) : null))
-
 const headerFacts = computed<BrowseHeaderFact[]>(() => {
-  const facts = bookCountFacts(libraryCounts.value, narrowedCount.value)
+  const facts: BrowseHeaderFact[] = []
   if (sizeBytes.value !== null && sizeBytes.value > 0) facts.push({ key: 'size', text: formatBytes(sizeBytes.value) })
   const progress = libraryId.value !== null ? getProgress(libraryId.value) : undefined
   if (libraryScanning.value && progress && !canManageLibraries.value) {
@@ -422,8 +279,7 @@ const headerFacts = computed<BrowseHeaderFact[]>(() => {
 })
 
 const foldedCount = computed(() => {
-  const value = narrowedCount.value ?? (libraryCounts.value ? entityCount(libraryCounts.value) : null)
-  return value === null ? undefined : formatNumber(value)
+  return booksInitialized.value ? formatNumber(total.value) : undefined
 })
 
 const sortLabel = computed(() => (sort.value[0] ? sortFieldLabel(sort.value[0].field) : ''))
@@ -497,29 +353,10 @@ function openAllMatchingExport() {
   openMetadataExport('all-matching')
 }
 
-function handleCoverSizeUpdate(value: number) {
-  coverSize.value = value
-}
-
-function handleGridGapUpdate(value: number) {
-  gridGap.value = value
-}
-
-function handleShowJumpRailsUpdate(value: boolean) {
-  showJumpRails.value = value
-}
-
-const { sentinel } = useInfiniteScrollSentinel({
-  hasMore: hasMorePrefix,
-  loading,
-  loadMore: loadMorePrefix,
-})
-
 const stopUploadCompletedListener = onLibraryUploadCompleted((event) => {
   if (event.uploadedCount === 0) return
   if (libraryId.value === event.libraryId) {
     resetBooks()
-    refreshBuckets()
   }
 })
 
@@ -534,17 +371,6 @@ const querySelection = ref<QuerySelectionState | null>(null)
 const showQuerySelectionBanner = ref(false)
 
 const {
-  tableRef,
-  handleResetColumns,
-  handleToggleColumn,
-  handleColumnPanelReorder,
-  handleApplyTablePreset,
-  handleSaveTablePreset,
-  handleDeleteTablePreset,
-  handleRenameTablePreset,
-  handleDuplicateTablePreset,
-  handleTogglePresetFavorite,
-  handleImportPresetBackup,
   selectedIds,
   selectedCount,
   readOnlySelection,
@@ -565,7 +391,6 @@ const {
   switchMergeToLink,
   selectionHasLinked,
   pendingDeleteLinked,
-  enterSelectionMode,
   exitSelectionMode,
   selectAll,
   deselectAll,
@@ -606,6 +431,7 @@ const {
   onMoveToLibrary: (bookId) => openMoveForBook(bookId),
 })
 const generation = useBookGenerationSelection(() => selectedIds.value)
+watch([page, libraryId, filter, sort, debouncedQuery], () => exitSelectionMode(), { deep: true })
 
 const {
   open: moveToLibraryOpen,
@@ -629,7 +455,6 @@ function scheduleTransferRefresh(targetLibraryId: number) {
     transferRefreshTimer = null
     if (libraryId.value !== targetLibraryId) return
     resetBooks()
-    refreshBuckets()
   }, TRANSFER_REFRESH_DEBOUNCE_MS)
 }
 
@@ -665,8 +490,6 @@ onBookTransferred((event) => {
 
 function refreshAfterMerge() {
   resetBooks()
-  refreshBuckets()
-  void refreshFacets()
 }
 
 /** A merge across libraries reaches every library it touched: the one the kept book lands in reloads too. */
@@ -684,8 +507,6 @@ function handleBooksMerged(event: BookMergedEvent) {
 
 function refreshAfterLinkChange() {
   resetBooks()
-  refreshBuckets()
-  void refreshFacets()
 }
 
 function linkChangeAffectsLibrary(event: BookLinksChangedEvent): boolean {
@@ -703,24 +524,6 @@ function handleBooksLinked() {
   scheduleLinkRefresh()
 }
 
-const bookGridRef = ref<{ scrollToIndex: (index: number) => void } | null>(null)
-
-watch(
-  [bookGridRef, tableRef, effectiveViewMode],
-  () => {
-    if (effectiveViewMode.value === 'grid' && bookGridRef.value) {
-      const grid = bookGridRef.value
-      registerScroller((index) => grid.scrollToIndex(index))
-    } else if (effectiveViewMode.value === 'table' && tableRef.value) {
-      const table = tableRef.value
-      registerScroller((index) => table.scrollToIndex(index))
-    } else {
-      registerScroller(null)
-    }
-  },
-  { immediate: true },
-)
-
 const metadataExportOpen = ref(false)
 const metadataExportDefaultScope = ref<'selected' | 'all-matching'>('all-matching')
 
@@ -732,11 +535,6 @@ const metadataExportQuery = computed(() => {
     q: debouncedQuery.value || undefined,
     sort: sort.value,
   }
-})
-
-const visibleExportColumns = computed(() => {
-  if (!tableRef.value) return []
-  return tableRef.value.allColumns.filter((column) => column.visible).map((column) => column.id)
 })
 
 function openMetadataExport(scope: 'selected' | 'all-matching') {
@@ -788,13 +586,6 @@ async function handleBulkEditConfirm(fields: BulkEditFields) {
 
 function hasAddOrRemoveFields(fields: BulkEditFields): boolean {
   return [fields.authors, fields.genres, fields.tags, fields.narrators].some((f) => f && f.mode !== 'replace')
-}
-
-async function handleCollapseSeriesUpdate(next: boolean) {
-  if (selectionMode.value) return
-  if (libraryId.value === null) return
-  collapseEnabledRef.value = next
-  await setPreference({ libraryId: libraryId.value }, next)
 }
 
 defineOptions({ name: 'HomeView' })
@@ -862,7 +653,6 @@ defineOptions({ name: 'HomeView' })
           />
           <span :class="barDivider" aria-hidden="true" />
           <BrowseSortControl
-            v-if="effectiveViewMode !== 'table'"
             :label="sortLabel"
             :direction="sortDirection"
             :changed="!isDefaultSort"
@@ -878,7 +668,7 @@ defineOptions({ name: 'HomeView' })
           </BrowseSortControl>
           <BookShuffleButton v-if="randomSortActive" desktop-only compact @shuffle="reshuffle" />
           <BrowseFilterControl :open="filterOpen" :count="filterRuleCount" :anchor="filterAnchor" @update:open="setFilterOpen">
-            <FilterPanel v-model="filter" :view="filterView" :match-count="filterMatchCount" :counts="filterValueCounts" @close="closeFilterPanel">
+            <FilterPanel v-model="filter" :view="filterView" :match-count="booksInitialized ? total : null" @close="closeFilterPanel">
               <template v-if="filterRuleCount > 0 || hasSavedFilter" #builder-footer>
                 <button
                   v-if="filterRuleCount > 0"
@@ -912,81 +702,28 @@ defineOptions({ name: 'HomeView' })
               </template>
             </FilterPanel>
           </BrowseFilterControl>
-          <template v-if="showFormatFacets">
-            <span :class="barDivider" aria-hidden="true" />
-            <BrowseInlineGroup
-              :label="t('components.browseHeader.facets.format')"
-              :value="selectedFormatsLabel"
-              :active="selectedFormats.length > 0"
-              hide-on-phone
-            >
-              <FormatFacetChips :facets="chipFormatFacets" :selected="selectedFormats" @toggle="toggleFormat" />
-            </BrowseInlineGroup>
-          </template>
           <span :class="barDivider" aria-hidden="true" />
-          <BrowseViewControls
-            v-model:view-mode="viewMode"
-            :selection-mode="selectionMode"
-            :display-wide="effectiveViewMode === 'table'"
-            @toggle-selection="toggleSelectionMode"
-          >
-            <template #display>
-              <ViewHeaderDisplayControls
-                :view-mode="effectiveViewMode"
-                :cover-size="coverSize"
-                :grid-gap="gridGap"
-                show-jump-rail-toggle
-                :show-jump-rails="showJumpRails"
-                show-collapse-series
-                :collapse-series="effectiveCollapseEnabled"
-                :collapse-series-locked="selectionMode"
-                @update:cover-size="handleCoverSizeUpdate"
-                @update:grid-gap="handleGridGapUpdate"
-                @update:show-jump-rails="handleShowJumpRailsUpdate"
-                @update:collapse-series="handleCollapseSeriesUpdate"
-              >
-                <template #columns>
-                  <TableColumnPanel
-                    v-if="tableRef"
-                    :all-columns="tableRef.allColumns"
-                    :all-presets="tableRef.allPresets"
-                    :saved-views="allSavedViews"
-                    :table-density="tableDensity"
-                    @toggle-column="handleToggleColumn"
-                    @reorder-columns="handleColumnPanelReorder"
-                    @apply-preset="handleApplyTablePreset"
-                    @save-preset="handleSaveTablePreset"
-                    @delete-preset="handleDeleteTablePreset"
-                    @rename-preset="handleRenameTablePreset"
-                    @duplicate-preset="handleDuplicateTablePreset"
-                    @favorite-preset="handleTogglePresetFavorite"
-                    @apply-view="handleApplySavedView"
-                    @save-view="handleSaveCurrentView"
-                    @delete-view="handleDeleteSavedView"
-                    @rename-view="handleRenameSavedView"
-                    @duplicate-view="handleDuplicateSavedView"
-                    @favorite-view="handleToggleSavedViewFavorite"
-                    @update:density="handleTableDensityChange"
-                    @export-backup="handleExportTableBackup"
-                    @import-backup="handleImportTableBackup"
-                    @reset="handleResetColumns"
-                  />
-                </template>
-              </ViewHeaderDisplayControls>
-            </template>
-          </BrowseViewControls>
+          <button type="button" :class="outlineButton" :aria-pressed="selectionMode" @click="toggleSelectionMode">
+            {{ t('components.viewHeader.select') }}
+          </button>
+          <button v-if="selectionMode" type="button" :class="outlineButton" @click="handleSelectAllLoaded">
+            {{ t('book.table.header.selectAllBooks') }}
+          </button>
         </template>
       </BrowseHeader>
 
-      <main ref="mainRef" :class="effectiveViewMode === 'table' ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1 min-h-0 overflow-y-auto'">
+      <main ref="mainRef" class="flex-1 min-h-0 overflow-y-auto" :aria-busy="loading">
         <EntityNotFound v-if="libraryNotFound" :entity="t('views.entity.library')" />
 
         <template v-else>
-          <div v-if="error" class="text-sm text-destructive mb-4">{{ error }}</div>
+          <div v-if="error" class="flex items-center gap-2 text-sm text-destructive p-4" role="alert">
+            {{ error }}
+            <button type="button" class="underline" @click="retry">{{ t('common.retry') }}</button>
+          </div>
 
           <!-- Empty state: no matches with filters -->
           <div
-            v-if="booksInitialized && !loading && books.length === 0 && filterRuleCount > 0"
+            v-if="booksInitialized && !loading && total === 0 && isNarrowed"
             class="flex flex-col items-center justify-center py-24 gap-3 text-center"
           >
             <p class="text-sm font-medium text-foreground">{{ t('views.library.empty.noFilterMatch') }}</p>
@@ -995,10 +732,7 @@ defineOptions({ name: 'HomeView' })
           </div>
 
           <!-- Empty state: no books in library -->
-          <div
-            v-else-if="booksInitialized && !loading && books.length === 0"
-            class="flex flex-col items-center justify-center py-24 gap-4 text-center"
-          >
+          <div v-else-if="booksInitialized && !loading && total === 0" class="flex flex-col items-center justify-center py-24 gap-4 text-center">
             <div class="h-16 w-16 rounded-full bg-muted flex items-center justify-center">
               <BookOpen :size="28" class="text-muted-foreground" />
             </div>
@@ -1012,32 +746,12 @@ defineOptions({ name: 'HomeView' })
             </div>
           </div>
 
-          <!-- Grid view -->
-          <VirtualBookGrid
-            v-if="effectiveViewMode === 'grid' && books.length > 0"
-            ref="bookGridRef"
-            :books="slots"
-            :cover-size="coverSize"
-            :grid-gap="gridGap"
-            :selection-mode="selectionMode"
-            :is-selected="isSelected"
-            :new-book-ids="newBookIds"
-            :rail-gutter="railGutterReserved"
-            :rail-gutter-kind="bucketKind"
-            @range="handleRange"
-            @first-visible-index="handleFirstVisibleIndex"
-            :allow-move-to-library="true"
-            @action="handleBookAction"
-            @select="handleSelect"
-            @update:book="handleTableBookUpdate"
-          />
-
-          <!-- List view -->
-          <div v-if="effectiveViewMode === 'list' && contiguousPrefix.length > 0" class="flex flex-col divide-y divide-border">
+          <div v-if="books.length > 0" class="flex flex-col divide-y divide-border px-2 sm:px-4">
             <BookListRow
-              v-for="book in contiguousPrefix"
+              v-for="book in books"
               :key="book.id"
               :book="book"
+              text-only
               :selection-mode="selectionMode"
               :selected="isSelected(book.id)"
               :allow-move-to-library="true"
@@ -1047,54 +761,15 @@ defineOptions({ name: 'HomeView' })
             />
           </div>
 
-          <!-- Table view -->
-          <VirtualBookTable
-            v-if="effectiveViewMode === 'table'"
-            ref="tableRef"
-            :books="slots"
-            :in-flight="inFlight"
-            :sort="sort"
-            :loading="loading"
-            :total="total"
-            view-type="library"
-            :library-id="libraryId ?? undefined"
-            :selection-mode="selectionMode"
-            :is-selected="isSelected"
-            :selected-count="selectedCount"
-            :filter-active="filterRuleCount > 0"
-            :initialized="booksInitialized"
-            @update:sort="localSortModel = $event"
-            :allow-move-to-library="true"
-            @action="handleBookAction"
-            @select="handleSelect"
-            @update:book="handleTableBookUpdate"
-            @visible-range="handleRange"
-            @first-visible-index="handleFirstVisibleIndex"
-            @select-all="handleSelectAllLoaded"
-            @enter-selection="enterSelectionMode"
-            @quick-filter="handleQuickFilter"
-          />
-
-          <div v-if="effectiveViewMode === 'list'" ref="sentinel" class="h-8 mt-4 flex items-center justify-center">
-            <span v-if="loading" class="text-xs text-muted-foreground">{{ t('common.loading') }}</span>
-            <span v-else-if="!hasMorePrefix && contiguousPrefix.length > 0" class="text-xs text-muted-foreground">{{
-              t('views.bookView.allBooksLoaded', { count: formatNumber(workTotal) })
-            }}</span>
-          </div>
-
-          <JumpRail
-            :visible="railVisible"
-            :buckets="buckets"
-            :kind="bucketKind ?? 'letter'"
-            :field="primarySortField"
-            :granularity="temporalGranularity"
-            :max-slots="railCapacity"
-            :viewport="mainRef"
-            :active-key="activeBucketKey"
-            :template="bucketKind === 'letter' ? letterTemplate : undefined"
-            @jump="handleJump"
-            @after-leave="releaseRailGutter"
-          />
+          <nav class="flex items-center justify-center gap-4 p-4" :aria-label="t('common.pagination.label')">
+            <button type="button" :class="cn(outlineButton, 'disabled:opacity-50')" :disabled="!hasPrevious || loading" @click="previous">
+              {{ t('common.previous') }}
+            </button>
+            <span class="text-xs text-muted-foreground" aria-live="polite">{{ loading ? t('common.loading') : formatNumber(page + 1) }}</span>
+            <button type="button" :class="cn(outlineButton, 'disabled:opacity-50')" :disabled="!hasNext || loading" @click="next">
+              {{ t('common.next') }}
+            </button>
+          </nav>
         </template>
       </main>
     </section>
@@ -1117,10 +792,10 @@ defineOptions({ name: 'HomeView' })
         class="fixed bottom-16 left-1/2 z-40 -translate-x-1/2 flex items-center gap-3 rounded-lg border border-primary/30 bg-background px-4 py-2.5 text-sm shadow-lg"
       >
         <span class="text-muted-foreground">
-          {{ t('views.library.querySelection.loadedSelected', { selected: formatNumber(selectedCount), total: formatNumber(workTotal) }) }}
+          {{ t('views.library.querySelection.loadedSelected', { selected: formatNumber(selectedCount), total: formatNumber(total) }) }}
         </span>
         <button class="font-medium text-primary underline-offset-2 hover:underline" @click="activateQuerySelection">
-          {{ t('views.library.querySelection.selectAllMatching', { total: formatNumber(workTotal) }) }}
+          {{ t('views.library.querySelection.selectAllMatching', { total: formatNumber(total) }) }}
         </button>
         <button class="text-muted-foreground hover:text-foreground" @click="dismissQuerySelectionBanner">
           <X :size="14" />
@@ -1171,10 +846,9 @@ defineOptions({ name: 'HomeView' })
       view-type="library"
       :selected-book-ids="[...selectedIds]"
       :selected-count="selectedCount"
-      :total-count="bookTotal"
+      :total-count="total"
       :all-matching-query="metadataExportQuery"
       :sort="sort"
-      :visible-columns="visibleExportColumns"
       :default-scope="metadataExportDefaultScope"
       @update:open="metadataExportOpen = $event"
     />

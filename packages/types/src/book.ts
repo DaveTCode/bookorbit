@@ -11,6 +11,7 @@ import type { SeriesIndex } from "./series-index";
 import type { SeriesUnit } from "./series-unit";
 import type { EpubMediaOverlayCapability } from "./epub";
 import { READ_ALONG_FORMAT_PRIORITY } from "./format-priority";
+import type { BookTitleCursor } from "./query";
 
 export const PERSONAL_RATING_VALUES = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
 
@@ -535,6 +536,8 @@ export type BooksPage = {
   total: number;
   page: number;
   size: number;
+  /** Present for library title cursor pages; null means the end of the listing. */
+  nextCursor?: BookTitleCursor | null;
   /** Books behind the cards, set when a collapse flag folded any together. Equals `total` otherwise. */
   bookTotal?: number;
   /** `bookTotal` with linked editions counted once, set when the listing folds them (`collapseLinked`). */
