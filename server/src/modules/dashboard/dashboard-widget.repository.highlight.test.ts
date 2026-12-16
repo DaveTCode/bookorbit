@@ -152,7 +152,7 @@ describe('DashboardWidgetRepository highlight queries', () => {
       note: 'A note',
       bookTitle: 'Test Book',
       bookId: 11,
-      hasCover: true,
+      hasCover: false,
       chapterTitle: 'Chapter 2',
       createdAt: createdAt.toISOString(),
     });
