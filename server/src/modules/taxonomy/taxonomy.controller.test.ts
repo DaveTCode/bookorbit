@@ -1,10 +1,11 @@
 import 'reflect-metadata';
-import { RequestMethod } from '@nestjs/common';
+import { BadRequestException, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
 import { KEY_READ_SAFE_KEY } from '../../common/decorators/api-key-policy.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { ListTaxonomyDto } from './dto/list-taxonomy.dto';
 import { GenresController, TagsController } from './taxonomy.controller';
 import { TaxonomyService } from './taxonomy.service';
 
@@ -70,6 +71,16 @@ describe('taxonomy controllers', () => {
   it('lets read-only API keys run the book queries, which only read', () => {
     expect(Reflect.getMetadata(KEY_READ_SAFE_KEY, GenresController.prototype.queryBooks)).toBe(true);
     expect(Reflect.getMetadata(KEY_READ_SAFE_KEY, GenresController.prototype.queryJumpBuckets)).toBe(true);
+  });
+
+  it('accepts explicit boolean query flags without turning the string "false" into true', async () => {
+    const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+    const metadata = { type: 'query', metatype: ListTaxonomyDto } as const;
+    await expect(pipe.transform({ includeTotals: 'false', includeReadCounts: 'true' }, metadata)).resolves.toMatchObject({
+      includeTotals: false,
+      includeReadCounts: true,
+    });
+    await expect(pipe.transform({ includeReadCounts: 'yes' }, metadata)).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('passes its own kind to every service call', async () => {

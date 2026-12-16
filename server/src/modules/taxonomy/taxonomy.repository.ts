@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -9,7 +9,6 @@ import {
   type TaxonomyIndexSort,
   type TaxonomyKind,
   type TaxonomyLibraryCount,
-  type TaxonomyName,
 } from '@bookorbit/types';
 import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
@@ -17,33 +16,39 @@ import { parsePgTimestamptz } from '../../common/utils/pg-timestamp.utils';
 import { DB } from '../../db';
 import { workCountSql } from '../../db/book-work-key';
 import * as schema from '../../db/schema';
-import { bookGenres, bookLinks, bookMetadata, bookTags, books, genres, libraries, tags, userBookStatus } from '../../db/schema';
+import {
+  bookGenres,
+  bookLinks,
+  bookMetadata,
+  bookTags,
+  books,
+  genres,
+  libraries,
+  tags,
+  taxonomyGenreSummaries,
+  taxonomyLibraryTotals,
+  taxonomyTagSummaries,
+  userBookStatus,
+} from '../../db/schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
 const KIND_TABLES = {
-  genre: { entity: genres, junction: bookGenres, entityId: bookGenres.genreId, bookId: bookGenres.bookId },
-  tag: { entity: tags, junction: bookTags, entityId: bookTags.tagId, bookId: bookTags.bookId },
+  genre: { entity: genres, junction: bookGenres, entityId: bookGenres.genreId, bookId: bookGenres.bookId, summary: taxonomyGenreSummaries },
+  tag: { entity: tags, junction: bookTags, entityId: bookTags.tagId, bookId: bookTags.bookId, summary: taxonomyTagSummaries },
 } as const;
 
 type KindTables = (typeof KIND_TABLES)[TaxonomyKind];
 
 export const TAXONOMY_COVER_COUNT = 3;
 
-/**
- * pg_trgm's strict word similarity compares whole words, so "Fantasy" finds "Epic Fantasy" and
- * "Fantasies" without "Romantasy" or "Fanfare". Measured both ways so a long name finds its short
- * parent as well as the other way round.
- */
-const SIMILAR_NAME_THRESHOLD = 0.5;
-
 export interface TaxonomyVisibility {
   libraryIds: number[];
   contentFilters?: ContentFilterRules;
 }
 
-function unrestrictedLibrary({ libraryIds, contentFilters }: TaxonomyVisibility): number | undefined {
-  return libraryIds.length === 1 && (!contentFilters || isContentFilterEmpty(contentFilters)) ? libraryIds[0] : undefined;
+function canUseSummaries({ contentFilters }: TaxonomyVisibility): boolean {
+  return !contentFilters || isContentFilterEmpty(contentFilters);
 }
 
 interface PageParams {
@@ -55,6 +60,7 @@ interface PageParams {
   size: number;
   sort: TaxonomyIndexSort;
   order: 'asc' | 'desc';
+  includeReadCounts?: boolean;
 }
 
 export interface TaxonomySummaryRow {
@@ -67,7 +73,11 @@ export interface TaxonomySummaryRow {
   lastAddedAt: string | null;
 }
 
-type RankedPageRow = Omit<TaxonomySummaryRow, 'lastAddedAt'> & { lastAddedAt: string | Date | null; total: number };
+type PageRow = Omit<TaxonomySummaryRow, 'lastAddedAt' | 'readingCount' | 'readCount'> & {
+  lastAddedAt: string | Date | null;
+  total: number;
+};
+type ReadCountRow = Pick<TaxonomySummaryRow, 'id' | 'readCount' | 'readingCount'>;
 
 export interface TaxonomyEntry {
   id: number;
@@ -79,127 +89,137 @@ export class TaxonomyRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async findPage(params: PageParams): Promise<{ items: TaxonomySummaryRow[]; total: number }> {
-    const libraryId = unrestrictedLibrary(params.visibility);
-    const rows =
-      libraryId !== undefined && !params.q && params.sort === 'bookCount' && params.order === 'desc'
-        ? await this.findRankedPageRows(params, libraryId)
-        : await this.findGeneralPageRows(params);
+    if (!params.visibility.libraryIds.length) return { items: [], total: 0 };
+    const page = await this.findPageRows(params);
+    if (!page.rows.length) {
+      const total = params.page > 0 ? await this.countVisible(params.kind, params.visibility, params.q) : 0;
+      return { items: [], total };
+    }
 
-    if (rows.length === 0) {
-      const totalPastEnd = params.page > 0 ? await this.countVisible(params.kind, params.visibility, params.q) : 0;
-      return { items: [], total: totalPastEnd };
+    const personal = new Map<number, ReadCountRow>();
+    if (params.includeReadCounts !== false) {
+      const { rows } = await this.db.execute<ReadCountRow>(
+        this.readCounts(
+          params,
+          page.rows.map((row) => row.id),
+        ),
+      );
+      for (const row of rows) personal.set(row.id, row);
     }
 
     return {
-      items: rows.map((row) => ({
+      items: page.rows.map((row) => ({
         id: row.id,
         name: row.name,
         bookCount: row.bookCount,
-        readCount: row.readCount,
-        readingCount: row.readingCount,
+        readCount: personal.get(row.id)?.readCount ?? 0,
+        readingCount: personal.get(row.id)?.readingCount ?? 0,
         libraryCount: row.libraryCount,
         lastAddedAt: row.lastAddedAt ? parsePgTimestamptz(row.lastAddedAt).toISOString() : null,
       })),
-      total: rows[0].total,
+      total: page.rows[0].total,
     };
   }
 
-  private async findRankedPageRows({ kind, page, size, userId }: PageParams, libraryId: number) {
-    const t = KIND_TABLES[kind];
-    const offset = page * size;
-    // Both junctions are unique per (book, name). Keep the entire cutoff count tie until names can break it.
-    const result = await this.db.execute<RankedPageRow>(sql`
-      with counts as materialized (
-        select ${t.entityId} as id, count(*)::int as n, max(${books.addedAt}) as newest
-        from ${t.junction} join ${books} on ${books.id} = ${t.bookId}
-        where ${books.libraryId} = ${libraryId}
-        group by ${t.entityId}
-      ), candidates as materialized (
-        select * from counts order by n desc fetch first (${offset + size}) rows with ties
-      ), page as materialized (
-        select c.id, ${t.entity.name} as name, c.n, c.newest, ${this.nameKey(t)} as name_key
-        from candidates c join ${t.entity} on ${t.entity.id} = c.id
-        order by c.n desc, name_key limit ${size} offset ${offset}
-      ), user_counts as materialized (
-        select ${t.entityId} as id,
-          count(*) filter (where ${userBookStatus.status} = 'read')::int as n_read,
-          count(*) filter (where ${userBookStatus.status} in ('reading', 'rereading'))::int as n_reading
-        from ${userBookStatus}
-        join ${books} on ${books.id} = ${userBookStatus.bookId} and ${books.libraryId} = ${libraryId}
-        join ${t.junction} on ${t.bookId} = ${books.id}
-        where ${userBookStatus.userId} = ${userId} and ${userBookStatus.status} in ('read', 'reading', 'rereading')
-          and ${t.entityId} in (select id from page)
-        group by ${t.entityId}
-      )
-      select p.id, p.name, p.n as "bookCount", coalesce(u.n_read, 0) as "readCount",
-        coalesce(u.n_reading, 0) as "readingCount", 1 as "libraryCount", p.newest as "lastAddedAt",
-        (select count(*)::int from counts) as total
-      from page p left join user_counts u on u.id = p.id
-      order by p.n desc, p.name_key
+  private findPageRows(params: PageParams) {
+    const t = KIND_TABLES[params.kind];
+    const useSummaries = canUseSummaries(params.visibility);
+    const scoped = useSummaries ? this.summaryRows(t, params.visibility, params.q) : this.liveRows(t, params.visibility, params.q);
+    const personal = params.sort === 'readProgress' ? sql`left join (${this.readCounts(params)}) u on u.id = r.id` : sql``;
+    const total =
+      useSummaries && params.visibility.libraryIds.length === 1 && !params.q
+        ? sql`(${this.libraryTotal(params.kind, params.visibility.libraryIds[0])})`
+        : sql`(count(*) over ())::int`;
+    return this.db.execute<PageRow>(sql`
+      select r.id, r.name, r.book_count as "bookCount", r.library_count as "libraryCount", r.last_added_at as "lastAddedAt", ${total} as total
+      from (${scoped}) r ${personal}
+      order by ${this.sortExpression(params.sort, params.order)}
+      limit ${params.size} offset ${params.page * params.size}
     `);
-    return result.rows;
   }
 
-  private findGeneralPageRows(params: PageParams) {
-    const t = KIND_TABLES[params.kind];
-    const conditions = this.visibilityClauses(params.visibility);
-    if (params.q) conditions.push(accentInsensitiveIlike(t.entity.name, buildSearchPattern(params.q)));
-
-    const bookCount = sql<number>`count(distinct ${books.id})::int`;
-    const readCount = sql<number>`count(distinct case when ${userBookStatus.status} = 'read' then ${books.id} end)::int`;
-    const readingCount = sql<number>`count(distinct case when ${userBookStatus.status} in ('reading', 'rereading') then ${books.id} end)::int`;
-    const libraryCount = sql<number>`count(distinct ${books.libraryId})::int`;
-    const lastAddedAt = sql<Date | null>`max(${books.addedAt})`.mapWith(books.addedAt);
-    // count(*) over () runs after grouping, so it counts names rather than books.
-    const total = sql<number>`(count(*) over ())::int`;
-
+  private libraryTotal(kind: TaxonomyKind, libraryId: number) {
+    const totals = taxonomyLibraryTotals;
     return this.db
-      .select({
-        id: t.entity.id,
-        name: t.entity.name,
-        bookCount,
-        readCount,
-        readingCount,
-        libraryCount,
-        lastAddedAt,
-        total,
-      })
-      .from(t.junction)
-      .innerJoin(t.entity, eq(t.entity.id, t.entityId))
-      .innerJoin(books, eq(books.id, t.bookId))
-      .leftJoin(userBookStatus, and(eq(userBookStatus.bookId, books.id), eq(userBookStatus.userId, params.userId)))
-      .where(and(...conditions))
-      .groupBy(t.entity.id, t.entity.name)
-      .orderBy(...this.sortExpression(t, params.sort, params.order, { bookCount, readCount, libraryCount, lastAddedAt }))
-      .limit(params.size)
-      .offset(params.page * params.size);
+      .select({ total: sql<number>`coalesce(sum(${totals.nameCount}), 0)::int` })
+      .from(totals)
+      .where(and(eq(totals.libraryId, libraryId), eq(totals.kind, kind)));
+  }
+
+  private searchName(t: KindTables, q?: string): SQL | undefined {
+    return q ? accentInsensitiveIlike(t.entity.name, buildSearchPattern(q)) : undefined;
+  }
+
+  private summaryRows(t: KindTables, { libraryIds }: TaxonomyVisibility, q?: string): SQL {
+    const s = t.summary;
+    if (libraryIds.length === 1) {
+      return sql`
+        select ${s.entityId} as id, ${t.entity.name} as name, ${s.sortName} as sort_name,
+          ${s.bookCount} as book_count, 1 as library_count, ${s.lastAddedAt} as last_added_at
+        from ${s} join ${t.entity} on ${t.entity.id} = ${s.entityId}
+        where ${and(eq(s.libraryId, libraryIds[0]), this.searchName(t, q))}
+      `;
+    }
+    return sql`
+      select ${s.entityId} as id, ${t.entity.name} as name, ${s.sortName} as sort_name,
+        sum(${s.bookCount})::int as book_count, count(*)::int as library_count, max(${s.lastAddedAt}) as last_added_at
+      from ${s} join ${t.entity} on ${t.entity.id} = ${s.entityId}
+      where ${and(inArray(s.libraryId, libraryIds), this.searchName(t, q))}
+      group by ${s.entityId}, ${t.entity.name}, ${s.sortName}
+    `;
+  }
+
+  private liveRows(t: KindTables, visibility: TaxonomyVisibility, q?: string): SQL {
+    return sql`
+      select ${t.entity.id} as id, ${t.entity.name} as name, ${this.nameKey(t)} as sort_name,
+        count(*)::int as book_count, count(distinct ${books.libraryId})::int as library_count,
+        max(${books.addedAt}) as last_added_at
+      from ${t.junction}
+      join ${t.entity} on ${t.entity.id} = ${t.entityId}
+      join ${books} on ${books.id} = ${t.bookId}
+      where ${and(...this.visibilityClauses(visibility), this.searchName(t, q))}
+      group by ${t.entity.id}, ${t.entity.name}
+    `;
+  }
+
+  private readCounts({ kind, visibility, userId }: PageParams, ids?: number[]): SQL {
+    const t = KIND_TABLES[kind];
+    const status = userBookStatus.status;
+    return sql`
+      select ${t.entityId} as id, count(*) filter (where ${status} = 'read')::int as "readCount",
+        count(*) filter (where ${status} in ('reading', 'rereading'))::int as "readingCount"
+      from ${userBookStatus}
+      join ${books} on ${books.id} = ${userBookStatus.bookId}
+      join ${t.junction} on ${t.bookId} = ${books.id}
+      where ${and(
+        eq(userBookStatus.userId, userId),
+        ids ? inArray(status, ['read', 'reading', 'rereading']) : eq(status, 'read'),
+        ids ? inArray(t.entityId, ids) : undefined,
+        ...this.visibilityClauses(visibility),
+      )}
+      group by ${t.entityId}
+    `;
   }
 
   async countVisible(kind: TaxonomyKind, visibility: TaxonomyVisibility, q?: string): Promise<number> {
     if (visibility.libraryIds.length === 0) return 0;
     const t = KIND_TABLES[kind];
-    const conditions = this.visibilityClauses(visibility);
-    const count = sql<number>`count(distinct ${t.entityId})::int`;
-    const query = this.db.select({ total: count }).from(t.junction).innerJoin(books, eq(books.id, t.bookId)).$dynamic();
-    if (q) {
-      query.innerJoin(t.entity, eq(t.entity.id, t.entityId));
-      conditions.push(accentInsensitiveIlike(t.entity.name, buildSearchPattern(q)));
+    const s = t.summary;
+    const summary = canUseSummaries(visibility);
+    if (summary && !q && visibility.libraryIds.length === 1) {
+      const [row] = await this.libraryTotal(kind, visibility.libraryIds[0]);
+      return row.total;
     }
-    const scoped = query.where(and(...conditions));
-    const libraryId = unrestrictedLibrary(visibility);
-    if (!q && libraryId !== undefined) {
-      // Check the whole catalog in the same snapshot as the count. One visible library need not be the only library.
-      const result = await this.db.execute<{ total: number }>(sql`
-        select case when exists (select 1 from ${libraries} where ${libraries.id} = ${libraryId})
-          and not exists (select 1 from ${libraries} where ${libraries.id} <> ${libraryId})
-          then (select ${count} from ${t.junction})
-          else (${scoped})
-        end as total
-      `);
-      return result.rows[0].total;
-    }
-    const [row] = await scoped;
-    return Number(row?.total ?? 0);
+    const id = summary ? s.entityId : t.entityId;
+    const count = summary && visibility.libraryIds.length === 1 ? sql`count(*)` : sql`count(distinct ${id})`;
+    const source = summary ? sql`${s}` : sql`${t.junction} join ${books} on ${books.id} = ${t.bookId}`;
+    const scope = summary ? [inArray(s.libraryId, visibility.libraryIds)] : this.visibilityClauses(visibility);
+    const result = await this.db.execute<{ total: number }>(sql`
+      select ${count}::int as total
+      from ${source} ${q ? sql`join ${t.entity} on ${t.entity.id} = ${id}` : sql``}
+      where ${and(...scope, this.searchName(t, q))}
+    `);
+    return result.rows[0].total;
   }
 
   /** Newest books with a cover first, at most {@link TAXONOMY_COVER_COUNT} per name. */
@@ -246,6 +266,15 @@ export class TaxonomyRepository {
   async hasVisibleBooks(kind: TaxonomyKind, id: number, visibility: TaxonomyVisibility): Promise<boolean> {
     if (visibility.libraryIds.length === 0) return false;
     const t = KIND_TABLES[kind];
+    if (canUseSummaries(visibility)) {
+      const s = t.summary;
+      const [row] = await this.db
+        .select({ id: s.entityId })
+        .from(s)
+        .where(and(eq(s.entityId, id), inArray(s.libraryId, visibility.libraryIds)))
+        .limit(1);
+      return !!row;
+    }
     const rows = await this.db
       .select({ one: sql`1` })
       .from(t.junction)
@@ -283,29 +312,6 @@ export class TaxonomyRepository {
     return row?.total ?? 0;
   }
 
-  async findSimilar(kind: TaxonomyKind, entry: TaxonomyEntry, visibility: TaxonomyVisibility, limit: number): Promise<TaxonomyName[]> {
-    if (visibility.libraryIds.length === 0) return [];
-    const t = KIND_TABLES[kind];
-    const needle = sql`public.bookorbit_unaccent(${entry.name})`;
-    const candidate = sql`public.bookorbit_unaccent(${t.entity.name})`;
-    const bookCount = sql<number>`count(distinct ${books.id})::int`;
-    return this.db
-      .select({ id: t.entity.id, name: t.entity.name, bookCount })
-      .from(t.entity)
-      .innerJoin(t.junction, eq(t.entityId, t.entity.id))
-      .innerJoin(books, eq(books.id, t.bookId))
-      .where(
-        and(
-          ne(t.entity.id, entry.id),
-          sql`(strict_word_similarity(${needle}, ${candidate}) >= ${SIMILAR_NAME_THRESHOLD} or strict_word_similarity(${candidate}, ${needle}) >= ${SIMILAR_NAME_THRESHOLD})`,
-          ...this.visibilityClauses(visibility),
-        ),
-      )
-      .groupBy(t.entity.id, t.entity.name)
-      .orderBy(desc(bookCount), asc(this.nameKey(t)))
-      .limit(limit);
-  }
-
   /** Restricts a book query to books carrying this genre or tag. */
   membershipClause(kind: TaxonomyKind, id: number): SQL {
     const t = KIND_TABLES[kind];
@@ -327,26 +333,23 @@ export class TaxonomyRepository {
     return sql<string>`lower(public.bookorbit_unaccent(${t.entity.name}))`;
   }
 
-  private sortExpression(
-    t: KindTables,
-    sort: TaxonomyIndexSort,
-    order: 'asc' | 'desc',
-    exprs: { bookCount: SQL<number>; readCount: SQL<number>; libraryCount: SQL<number>; lastAddedAt: SQL<Date | null> },
-  ): SQL[] {
+  private sortExpression(sort: TaxonomyIndexSort, order: 'asc' | 'desc'): SQL {
     const dir = order === 'asc' ? asc : desc;
-    const byName = asc(this.nameKey(t));
+    const indexedOrder = (column: SQL) => sql`${dir(column)} nulls last`;
+    const stable = sql`r.sort_name asc, r.id asc`;
     switch (sort) {
       case 'bookCount':
-        return [dir(exprs.bookCount), byName];
-      case 'readProgress':
-        return [dir(sql`${exprs.readCount}::float / nullif(${exprs.bookCount}, 0)`), dir(exprs.readCount), byName];
+        return sql`${indexedOrder(sql`r.book_count`)}, ${stable}`;
+      case 'readProgress': {
+        const read = sql`coalesce(u."readCount", 0)`;
+        return sql`${dir(sql`${read}::float / nullif(r.book_count, 0)`)}, ${dir(read)}, ${stable}`;
+      }
       case 'libraryCount':
-        return [dir(exprs.libraryCount), desc(exprs.bookCount), byName];
+        return sql`${dir(sql`r.library_count`)}, r.book_count desc nulls last, ${stable}`;
       case 'lastAddedAt':
-        return [dir(exprs.lastAddedAt), byName];
+        return sql`${indexedOrder(sql`r.last_added_at`)}, ${stable}`;
       case 'name':
-      default:
-        return [dir(this.nameKey(t)), dir(t.entity.id)];
+        return sql`${dir(sql`r.sort_name`)}, ${dir(sql`r.id`)}`;
     }
   }
 }

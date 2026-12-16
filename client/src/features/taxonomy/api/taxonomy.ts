@@ -1,12 +1,5 @@
 import { api } from '@/lib/api'
-import {
-  taxonomyRouteSegment,
-  type TaxonomyDetail,
-  type TaxonomyIndexSort,
-  type TaxonomyKind,
-  type TaxonomyPage,
-  type TaxonomySimilarResponse,
-} from '@bookorbit/types'
+import { taxonomyRouteSegment, type TaxonomyDetail, type TaxonomyIndexSort, type TaxonomyKind, type TaxonomyPage } from '@bookorbit/types'
 
 export type SortDirection = 'asc' | 'desc'
 
@@ -17,6 +10,8 @@ export type ListTaxonomyParams = {
   sort: TaxonomyIndexSort
   order: SortDirection
   libraryId?: number | null
+  includeReadCounts?: boolean
+  includeTotals?: boolean
 }
 
 /** A failed request, carrying the status so a page can tell a missing name from an outage. */
@@ -46,8 +41,4 @@ export function fetchTaxonomyPage(kind: TaxonomyKind, params: ListTaxonomyParams
 
 export function fetchTaxonomyDetail(kind: TaxonomyKind, id: number): Promise<TaxonomyDetail> {
   return read(`/api/v1/${taxonomyRouteSegment(kind)}/${id}`, `Failed to fetch ${kind}`)
-}
-
-export function fetchSimilarTaxonomy(kind: TaxonomyKind, id: number): Promise<TaxonomySimilarResponse> {
-  return read(`/api/v1/${taxonomyRouteSegment(kind)}/${id}/similar`, `Failed to fetch similar ${kind}s`)
 }

@@ -9,6 +9,7 @@ import { createPostgresClientConfig } from '../db/postgres-connection-config';
 import { dropUnreleasedMigrationRows, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
 import { installPostgresExtensions } from './postgres-extensions';
 import { prepareLegacySeriesIndexColumns } from './series-index-migration-compatibility';
+import { prepareTaxonomySummaries } from './taxonomy-summary-maintenance';
 
 function resolveMigrationsFolder(): string {
   const candidates = [
@@ -48,6 +49,7 @@ async function runMigrations() {
     await prepareLegacySeriesIndexColumns(pool);
 
     await migrate(drizzle(pool), { migrationsFolder });
+    await prepareTaxonomySummaries(pool);
 
     console.log(`Migrations applied successfully from ${migrationsFolder}`);
   } finally {

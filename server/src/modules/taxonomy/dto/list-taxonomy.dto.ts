@@ -1,9 +1,13 @@
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 import { TAXONOMY_INDEX_SORTS, type TaxonomyIndexSort } from '@bookorbit/types';
 
 export const TAXONOMY_PAGE_MAX_SIZE = 200;
+
+function booleanQuery({ value }: { value: unknown }): unknown {
+  return value === 'true' ? true : value === 'false' ? false : value;
+}
 
 export class ListTaxonomyDto {
   @IsOptional()
@@ -38,4 +42,14 @@ export class ListTaxonomyDto {
   @IsInt()
   @Min(1)
   libraryId?: number;
+
+  @IsOptional()
+  @Transform(booleanQuery)
+  @IsBoolean()
+  includeReadCounts?: boolean;
+
+  @IsOptional()
+  @Transform(booleanQuery)
+  @IsBoolean()
+  includeTotals?: boolean;
 }

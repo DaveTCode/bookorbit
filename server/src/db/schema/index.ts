@@ -18,6 +18,7 @@ export * from './collections';
 export * from './smart-scopes';
 export * from './series';
 export * from './metadata';
+export * from './taxonomy-summaries';
 export * from './narrators';
 export * from './scanner';
 export * from './reader';

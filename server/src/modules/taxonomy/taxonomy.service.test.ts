@@ -18,7 +18,6 @@ function makeService() {
     findEntry: vi.fn().mockResolvedValue({ id: 5, name: 'Fantasy' }),
     findLibraryCounts: vi.fn().mockResolvedValue([]),
     countWorks: vi.fn().mockResolvedValue(0),
-    findSimilar: vi.fn().mockResolvedValue([]),
     hasVisibleBooks: vi.fn().mockResolvedValue(true),
     membershipClause: vi.fn().mockReturnValue(sql`member`),
   };
@@ -109,6 +108,14 @@ describe('TaxonomyService', () => {
       expect(result).toMatchObject({ items: [], total: 0, totals: { genre: 4, tag: 11 } });
     });
 
+    it('can skip separate kind totals and personal counts when only ranking is needed', async () => {
+      const { service, repo } = makeService();
+      await service.findPage('tag', reqUser(), { q: 'foo', includeTotals: false, includeReadCounts: false });
+
+      expect(repo.countVisible).not.toHaveBeenCalled();
+      expect(repo.findPage).toHaveBeenCalledWith(expect.objectContaining({ includeReadCounts: false }));
+    });
+
     it('answers empty for a library the viewer cannot open, without querying', async () => {
       const { service, repo } = makeService();
 
@@ -180,12 +187,11 @@ describe('TaxonomyService', () => {
   });
 
   describe('findSimilar', () => {
-    it('looks up look-alikes of the stored name', async () => {
+    it('returns an empty compatibility response for a visible name', async () => {
       const { service, repo } = makeService();
-      repo.findSimilar.mockResolvedValue([{ id: 6, name: 'Epic Fantasy', bookCount: 8 }]);
 
-      await expect(service.findSimilar('genre', 5, reqUser())).resolves.toEqual({ items: [{ id: 6, name: 'Epic Fantasy', bookCount: 8 }] });
-      expect(repo.findSimilar).toHaveBeenCalledWith('genre', { id: 5, name: 'Fantasy' }, expect.objectContaining({ libraryIds: [1, 2] }), 40);
+      await expect(service.findSimilar('genre', 5, reqUser())).resolves.toEqual({ items: [] });
+      expect(repo.hasVisibleBooks).toHaveBeenCalledWith('genre', 5, expect.objectContaining({ libraryIds: [1, 2] }));
     });
 
     it('is not found, like the page, when no visible book carries the name', async () => {
@@ -194,7 +200,6 @@ describe('TaxonomyService', () => {
 
       await expect(service.findSimilar('tag', 5, reqUser())).rejects.toThrow('Tag not found');
       expect(repo.hasVisibleBooks).toHaveBeenCalledWith('tag', 5, expect.objectContaining({ libraryIds: [1, 2] }));
-      expect(repo.findSimilar).not.toHaveBeenCalled();
     });
   });
 

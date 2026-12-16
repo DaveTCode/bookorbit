@@ -56,6 +56,8 @@ Only after that work:
 
 No rollout is automated. Before a separately authorized rollout, record the digest of the image Lit is actually running, back up Lit's database and persistent data, inspect migration compatibility, and verify restore on an isolated copy.
 
+The taxonomy migration first creates the summary tables and indexes. The migration runner then backfills both kinds from the existing memberships and installs transactional maintenance triggers before reporting success. Schedule the first migration with catalog writes paused: the backfill holds write-blocking locks on the catalog tables, but reads can continue. If interrupted, rerun the same migration command before starting the updated app. Normal imports and catalog edits maintain the summaries automatically; do not disable database triggers when importing memberships into a migrated database. Content-filtered browsing still computes exact visibility from the source books.
+
 In the deployed `~/docker-compose.yml`, `lit-app` inherits its image from `books-app` through `<<: *bookorbit-app`. These services do not use `APP_IMAGE`. Add an explicit `image` key **only under the existing `services.lit-app` mapping**, alongside the merge key. Substitute the approved full digest and keep all other Lit settings:
 
 ```yaml

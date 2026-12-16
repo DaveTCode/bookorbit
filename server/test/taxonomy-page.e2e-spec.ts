@@ -4,6 +4,7 @@ import { Client } from 'pg';
 
 import * as schema from '../src/db/schema';
 import { TaxonomyRepository } from '../src/modules/taxonomy/taxonomy.repository';
+import { buildTaxonomySummaries } from '../src/scripts/taxonomy-summary-maintenance';
 
 describe('Taxonomy page queries (PostgreSQL)', () => {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
@@ -16,7 +17,7 @@ describe('Taxonomy page queries (PostgreSQL)', () => {
 
   beforeEach(async () => {
     await client.query('begin');
-    // Shadow the migrated tables on this connection so even the whole-database guard sees only our fixture.
+    await client.query('create schema taxonomy_fixture; set local search_path to taxonomy_fixture, public');
     for (const table of [
       'libraries',
       'books',
@@ -27,10 +28,24 @@ describe('Taxonomy page queries (PostgreSQL)', () => {
       'user_book_status',
       'book_requests',
       'book_request_subscribers',
+      'taxonomy_tag_summaries',
+      'taxonomy_genre_summaries',
+      'taxonomy_library_totals',
+      'taxonomy_summary_state',
     ]) {
-      await client.query(`create temp table ${table} (like public.${table} including all) on commit drop`);
+      await client.query(`create table ${table} (like public.${table} including all)`);
     }
     await client.query(`
+      alter table books add foreign key (library_id) references libraries(id) on delete cascade;
+      alter table book_tags add foreign key (book_id) references books(id) on delete cascade;
+      alter table book_tags add foreign key (tag_id) references tags(id) on delete cascade;
+      alter table book_genres add foreign key (book_id) references books(id) on delete cascade;
+      alter table book_genres add foreign key (genre_id) references genres(id) on delete cascade;
+      alter table taxonomy_tag_summaries add foreign key (library_id) references libraries(id) on delete cascade;
+      alter table taxonomy_tag_summaries add foreign key (entity_id) references tags(id) on delete cascade;
+      alter table taxonomy_genre_summaries add foreign key (library_id) references libraries(id) on delete cascade;
+      alter table taxonomy_genre_summaries add foreign key (entity_id) references genres(id) on delete cascade;
+      alter table taxonomy_library_totals add foreign key (library_id) references libraries(id) on delete cascade;
       insert into libraries (id, name) values (1, 'Visible');
       insert into books (id, library_id, library_folder_id, folder_path, status, added_at) values
         (11, 1, 1, '/11', 'missing', '2020-05-01Z'), (12, 1, 1, '/12', 'present', '2020-06-01Z'),
@@ -42,12 +57,14 @@ describe('Taxonomy page queries (PostgreSQL)', () => {
       insert into user_book_status (user_id, book_id, status) values
         (7,11,'read'), (7,12,'reading'), (7,13,'rereading'), (8,14,'read');
     `);
+    await client.query('savepoint before_bootstrap');
+    await buildTaxonomySummaries(client);
   });
   afterEach(() => client.query('rollback'));
 
-  it.each(['tag', 'genre'] as const)('matches the general %s query across cutoff ties, empty and past-end pages', async (kind) => {
+  it.each(['tag', 'genre'] as const)('matches the multi-library %s query across cutoff ties, empty and past-end pages', async (kind) => {
     const options = params(kind);
-    // The second library is empty. Adding it to the authorized scope forces the original aggregation over exactly the same books.
+    // The second library is empty, so single-library and multi-library paths should agree.
     await client.query("insert into libraries (id, name) values (2, 'Empty')");
     for (const page of [0, 1, 2]) {
       const ranked = await repo.findPage({ ...options, page });
@@ -101,7 +118,71 @@ describe('Taxonomy page queries (PostgreSQL)', () => {
     await client.query("insert into tags (id, name) values (6, 'arbor'); insert into book_tags (book_id, tag_id) values (14, 6)");
     const result = await repo.findPage({ ...params('tag'), size: 3 });
     expect(result.total).toBe(5);
-    expect(result.items.map(({ id }) => id).sort()).toEqual([1, 4, 6]);
+    expect(result.items.map(({ id }) => id)).toEqual([1, 4, 6]);
+  });
+
+  it('rebuilds after an interrupted bootstrap and does not apply the same counts twice', async () => {
+    await client.query('rollback to before_bootstrap');
+    expect(await repo.countVisible('tag', visible)).toBe(0);
+    expect(await buildTaxonomySummaries(client)).toBe(8);
+    expect(await buildTaxonomySummaries(client)).toBeNull();
+    expect(await repo.countVisible('tag', visible)).toBe(4);
+  });
+
+  it('clears only the truncated kind and maintains totals when importing new memberships', async () => {
+    await client.query('truncate book_tags');
+    expect(await repo.findPage(params('tag'))).toEqual({ items: [], total: 0 });
+    expect(await repo.countVisible('genre', visible)).toBe(4);
+
+    await client.query('insert into book_tags (book_id, tag_id) values (11, 5), (12, 5), (12, 1) on conflict do nothing');
+    expect(await repo.findPage(params('tag'))).toMatchObject({
+      total: 2,
+      items: [
+        { id: 5, bookCount: 2 },
+        { id: 1, bookCount: 1 },
+      ],
+    });
+    await client.query('truncate tags cascade');
+    expect(await repo.countVisible('tag', visible)).toBe(0);
+    expect(await repo.countVisible('genre', visible)).toBe(4);
+  });
+
+  it.each(['tag', 'genre'] as const)('maintains %s ranking and visibility across moves, retimes, renames and cascades', async (kind) => {
+    const options = { ...params(kind), size: 20, includeReadCounts: false };
+    const names = kind === 'tag' ? 'tags' : 'genres';
+    const junction = kind === 'tag' ? 'book_tags' : 'book_genres';
+    const fk = kind === 'tag' ? 'tag_id' : 'genre_id';
+    const rows = async (libraryIds: number[]) => (await repo.findPage({ ...options, visibility: { libraryIds } })).items;
+
+    await client.query(`
+      insert into libraries (id, name) values (2, 'Private');
+      update books set library_id = 2 where id = 13;
+      update books set added_at = '2021-01-01Z' where id = 11;
+      update ${names} set name = 'Aardvark' where id = 2;
+      update ${junction} set ${fk} = 5 where book_id = 14 and ${fk} = 4;
+    `);
+    expect((await rows([1])).map(({ id }) => id)).toEqual([1, 2, 3, 5]);
+    expect((await rows([1]))[0]).toMatchObject({ bookCount: 3, lastAddedAt: '2021-01-01T00:00:00.000Z', readCount: 0 });
+    expect(await rows([2])).toMatchObject([{ id: 1, bookCount: 1, lastAddedAt: '2020-07-01T00:00:00.000Z' }]);
+    expect((await rows([1, 2]))[0]).toMatchObject({ bookCount: 4, libraryCount: 2 });
+
+    await client.query("update books set added_at = '2019-01-01Z' where id = 11");
+    expect((await rows([1]))[0]).toMatchObject({ bookCount: 3, lastAddedAt: '2020-06-01T00:00:00.000Z' });
+    await client.query(`delete from books where id = 12; delete from ${names} where id = 2; delete from libraries where id = 2;`);
+    expect(await rows([1])).toMatchObject([
+      { id: 1, bookCount: 2, lastAddedAt: '2019-01-01T00:00:00.000Z' },
+      { id: 5, bookCount: 1 },
+    ]);
+    expect(await repo.countVisible(kind, { libraryIds: [1] })).toBe(2);
+    expect(await rows([2])).toEqual([]);
+    expect(await repo.countVisible(kind, { libraryIds: [2] })).toBe(0);
+  });
+
+  it('sorts by viewer read progress even when the response omits read counts', async () => {
+    await client.query("insert into user_book_status (user_id, book_id, status) values (8,11,'read')");
+    const options = { ...params('tag'), sort: 'readProgress' as const, size: 20, includeReadCounts: false };
+    expect((await repo.findPage(options)).items.map(({ id }) => id)).toEqual([2, 1, 4, 3]);
+    expect((await repo.findPage({ ...options, userId: 8 })).items.map(({ id }) => id)).toEqual([4, 2, 1, 3]);
   });
 
   it.each([

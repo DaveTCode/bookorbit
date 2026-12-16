@@ -22,6 +22,7 @@ export function useTaxonomyList(kind: TaxonomyKind) {
   const sort = ref<TaxonomyIndexSort>('bookCount')
   const order = ref<SortDirection>('desc')
   const libraryId = ref<number | null>(null)
+  const showReadCounts = ref(true)
 
   const page = ref(0)
   const hasMore = computed(() => items.value.length < total.value)
@@ -51,12 +52,14 @@ export function useTaxonomyList(kind: TaxonomyKind) {
         sort: sort.value,
         order: order.value,
         libraryId: libraryId.value,
+        includeReadCounts: showReadCounts.value,
+        includeTotals: reset,
       })
       if (token !== requestToken) return
 
       items.value = reset ? data.items : [...items.value, ...data.items]
       total.value = data.total
-      totals.value = data.totals
+      if (reset) totals.value = data.totals
       page.value = requestPage + 1
     } catch (err) {
       if (token !== requestToken) return
@@ -76,6 +79,8 @@ export function useTaxonomyList(kind: TaxonomyKind) {
         sort: 'bookCount',
         order: 'desc',
         libraryId: libraryId.value,
+        includeReadCounts: false,
+        includeTotals: false,
       })
       if (token !== topToken) return
       top.value = data.items.map(({ id, name, bookCount }) => ({ id, name, bookCount }))
@@ -84,5 +89,5 @@ export function useTaxonomyList(kind: TaxonomyKind) {
     }
   }
 
-  return { items, total, totals, top, loading, error, hasMore, q, sort, order, libraryId, load, loadTop }
+  return { items, total, totals, top, loading, error, hasMore, q, sort, order, libraryId, showReadCounts, load, loadTop }
 }
