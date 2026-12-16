@@ -10,7 +10,7 @@ import { RequireLibraryAccess } from '../../common/decorators/require-library-ac
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { Auditable } from '../../common/decorators/auditable.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { BookQueryPipe, JumpBucketsQueryPipe } from '../book/pipes/book-query.pipe';
+import { BookQueryPipe, LibraryBookQueryPipe, JumpBucketsQueryPipe } from '../book/pipes/book-query.pipe';
 import { BookService } from '../book/book.service';
 import { BulkRenameExecuteDto } from './dto/bulk-rename-execute.dto';
 import { BulkRenamePreviewQueryDto } from './dto/bulk-rename-preview-query.dto';
@@ -74,7 +74,7 @@ export class LibraryController {
   @Post(':id/books')
   @KeyReadSafe()
   @RequireLibraryAccess('viewer')
-  queryBooks(@Param('id', ParseIntPipe) libraryId: number, @Body(BookQueryPipe) query: BookQuery, @CurrentUser() user: RequestUser) {
+  queryBooks(@Param('id', ParseIntPipe) libraryId: number, @Body(LibraryBookQueryPipe) query: BookQuery, @CurrentUser() user: RequestUser) {
     return this.bookService.queryForLibrary(user, libraryId, query);
   }
 

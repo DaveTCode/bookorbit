@@ -143,6 +143,7 @@ function makeService(
   const bookRepo = {
     findCards: vi.fn(),
     findLibraryTitleCards: vi.fn(),
+    findTitleCursorCards: vi.fn(),
     countWhere: vi.fn(),
     countBooksAndWorks: vi.fn(),
     countFormatFacets: vi.fn(),
@@ -4219,6 +4220,70 @@ describe('BookService', () => {
 
       expect(bookRepo.findCardsCollapsed).not.toHaveBeenCalled();
       expect(bookRepo.findLibraryTitleCards).toHaveBeenCalledOnce();
+    });
+
+    it('uses scoped cursor paging with content restrictions and leaves the legacy path unused', async () => {
+      const { service, bookRepo, queryBuilder, libraryService } = makeService();
+      const contentFilters = { ...EMPTY_CONTENT_FILTER_RULES, excludeTagIds: [1], exemptRequestsFromUserId: 1 };
+      const user = makeUser({ contentFilters });
+      queryBuilder.buildWhere.mockReturnValue('SCOPED' as never);
+      const nextCursor = { title: 'Same title', id: 123 };
+      bookRepo.findTitleCursorCards.mockResolvedValue({
+        rows: [
+          {
+            id: 123,
+            status: 'present',
+            primaryFileId: null,
+            addedAt: new Date('2026-01-01T00:00:00.000Z'),
+            title: 'Same title',
+            coverSource: 'custom',
+          },
+        ],
+        authorRows: [],
+        fileRows: [],
+        genreRows: [],
+        progressRows: [],
+        total: 80000,
+        nextCursor,
+      });
+      const result = await service.queryForLibrary(user, 7, {
+        sort: [{ field: 'title', dir: 'asc' }],
+        pagination: { page: 0, size: 100, after: null },
+        q: 'atlas',
+      });
+      expect(libraryService.verifyAccess).toHaveBeenCalledWith(user, 7);
+      expect(queryBuilder.buildWhere).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({
+          accessibleLibraryIds: [7],
+          implicitLibraryId: 7,
+          userId: user.id,
+          q: 'atlas',
+          contentFilters,
+        }),
+      );
+      expect(bookRepo.findTitleCursorCards).toHaveBeenCalledWith({ where: 'SCOPED', after: null, limit: 100, userId: user.id });
+      expect(result).toMatchObject({
+        items: [{ id: 123, hasCover: false, coverVersion: '' }],
+        total: 80000,
+        page: 0,
+        size: 100,
+        nextCursor,
+      });
+      expect(bookRepo.findCards).not.toHaveBeenCalled();
+      expect(bookRepo.findLibraryTitleCards).not.toHaveBeenCalled();
+    });
+
+    it('rejects cursor browsing before querying an inaccessible library', async () => {
+      const { service, bookRepo, libraryService } = makeService();
+      libraryService.verifyAccess.mockRejectedValueOnce(new ForbiddenException());
+      await expect(
+        service.queryForLibrary(makeUser(), 7, {
+          sort: [],
+          pagination: { page: 0, size: 100, after: null },
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(bookRepo.findTitleCursorCards).not.toHaveBeenCalled();
     });
 
     it.each<Partial<BookQuery>>([

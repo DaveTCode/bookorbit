@@ -1257,6 +1257,40 @@ export class BookService {
     await this.libraryService.verifyAccess(user, libraryId);
     const contentFilters = this.isSuperuser(user) ? undefined : user.contentFilters;
     const titleAscending = query.sort.length === 0 || (query.sort.length === 1 && query.sort[0].field === 'title' && query.sort[0].dir === 'asc');
+    if (query.pagination.after !== undefined) {
+      const start = Date.now();
+      if (!titleAscending || query.collapseSeries || query.collapseLinked) {
+        throw new BadRequestException('Cursor browsing requires an unfolded ascending title listing');
+      }
+      const where = this.queryBuilder.buildWhere(query.filter, {
+        accessibleLibraryIds: [libraryId],
+        implicitLibraryId: libraryId,
+        userId: user.id,
+        q: query.q,
+        timeZone: this.resolveUserTimeZone(user),
+        contentFilters,
+      });
+      const cardPage = await this.bookRepo.findTitleCursorCards({
+        where,
+        after: query.pagination.after,
+        limit: query.pagination.size,
+        userId: user.id,
+      });
+      const items = await this.assemblePageCards(cardPage, user);
+      const durationMs = Date.now() - start;
+      if (durationMs >= 500) {
+        this.logger.warn(
+          `[book.list_query] [end] userId=${user.id} libraryId=${libraryId} size=${query.pagination.size} resultCount=${items.length} durationMs=${durationMs} - slow cursor title browse`,
+        );
+      }
+      return {
+        items,
+        total: cardPage.total,
+        page: query.pagination.page,
+        size: query.pagination.size,
+        nextCursor: cardPage.nextCursor,
+      };
+    }
     if (
       titleAscending &&
       !query.q?.trim() &&

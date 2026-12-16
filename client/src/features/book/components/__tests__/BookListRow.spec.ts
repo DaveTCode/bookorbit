@@ -145,7 +145,54 @@ const collapsedSeriesBook: BookCard = {
   },
 }
 
+describe('BookListRow - cover-free compatibility', () => {
+  it.each([false, true])('keeps legacy covered stories navigable with textOnly=%s', async (textOnly) => {
+    const wrapper = mount(BookListRow, {
+      props: { book: { ...presentBook, hasCover: true }, textOnly },
+      global: globalStubs,
+    })
+
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'BookCoverSurface' }).exists()).toBe(false)
+    expect(wrapper.text()).toContain('Available Book')
+    expect(wrapper.find('[data-testid="book-menu-read"]').exists()).toBe(true)
+    await wrapper.find('.flex.items-center').trigger('click')
+    expect(routerPushMock).toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 2 } })
+    wrapper.unmount()
+  })
+
+  it.each([false, true])('keeps legacy collapsed series navigable without artwork with textOnly=%s', async (textOnly) => {
+    const wrapper = mount(BookListRow, {
+      props: { book: { ...collapsedSeriesBook, hasCover: true }, textOnly },
+      global: globalStubs,
+    })
+
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="collapsed-series-cover-fallback"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('The Trilogy')
+    expect(wrapper.find('[data-testid="collapsed-series-progress"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="collapsed-series-list-row"]').trigger('click')
+    expect(routerPushMock).toHaveBeenCalledWith(expect.objectContaining({ params: { seriesId: 99 } }))
+    wrapper.unmount()
+  })
+})
+
 describe('BookListRow - missing state', () => {
+  it('renders a text-only story without jackets or format chips while retaining ratings, series and read actions', async () => {
+    const communityRating = 4.37
+    const wrapper = mount(BookListRow, {
+      props: { book: { ...presentBook, communityRating, seriesId: 99, seriesName: 'The Series', seriesIndex: '1' }, textOnly: true },
+      global: globalStubs,
+    })
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.findAll('button').some((button) => button.text() === 'EPUB')).toBe(false)
+    expect(wrapper.find('[data-testid="book-menu-read"]').exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'CommunityRatingBadge' }).props('rating')).toEqual(communityRating)
+    const seriesLink = wrapper.findAll('a').find((link) => link.text().includes('The Series'))!
+    await seriesLink.trigger('click')
+    expect(routerPushMock).toHaveBeenCalledWith(expect.objectContaining({ params: { seriesId: 99 } }))
+  })
+
   it('applies grayscale and opacity-60 to the root row', () => {
     const wrapper = mount(BookListRow, { props: { book: missingBook }, global: globalStubs })
     const root = wrapper.find('.flex.items-center')

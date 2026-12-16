@@ -69,6 +69,7 @@ const props = defineProps<{
   book: BookCard
   selectionMode?: boolean
   selected?: boolean
+  textOnly?: boolean
   /** Opt-in: only views that host the destination sheet should offer this. */
   allowMoveToLibrary?: boolean
 }>()
@@ -320,7 +321,7 @@ function handleRowAuxClick(event: MouseEvent) {
     @click="handleRowClick"
     @auxclick="handleRowAuxClick"
   >
-    <div v-if="BOOK_COVERS_ENABLED" :class="collapsedCoverContainerClass">
+    <div v-if="BOOK_COVERS_ENABLED && !textOnly" :class="collapsedCoverContainerClass">
       <template v-if="collapsedCoverIds.length > 0">
         <BookCoverSurface
           v-for="(bookId, i) in collapsedCoverIds"
@@ -419,7 +420,7 @@ function handleRowAuxClick(event: MouseEvent) {
 
     <!-- Cover -->
     <BookCoverSurface
-      v-if="BOOK_COVERS_ENABLED"
+      v-if="BOOK_COVERS_ENABLED && !textOnly"
       size="mini"
       class="book-cover-surface--spine-fitted w-16 rounded-xs shrink-0 overflow-hidden relative"
       :disable-spine="isAudiobook"
@@ -468,6 +469,13 @@ function handleRowAuxClick(event: MouseEvent) {
         <span class="truncate">{{ book.seriesName }}</span>
         <span class="max-w-3/4 shrink-0 overflow-hidden text-ellipsis whitespace-pre">{{ ` · ${issueName}` }}</span>
       </span>
+      <ActivateLink
+        v-else-if="textOnly && seriesLine && seriesLocation && !selectionMode"
+        :to="seriesLocation"
+        class="w-fit max-w-full text-xs text-muted-foreground truncate italic hover:underline"
+        @activate="openSeriesDetails"
+        >{{ seriesLine }}</ActivateLink
+      >
       <span v-else-if="seriesLine" class="text-xs text-muted-foreground truncate italic">{{ seriesLine }}</span>
       <span v-if="metaLine" class="text-xs text-muted-foreground truncate">{{ metaLine }}</span>
       <div v-if="visibleTags.length > 0" class="flex items-center gap-1 flex-wrap">
@@ -484,7 +492,13 @@ function handleRowAuxClick(event: MouseEvent) {
     </div>
 
     <!-- Right badges + actions -->
-    <div v-if="!selectionMode" class="flex items-center gap-1.5 shrink-0" @click.stop @auxclick.stop>
+    <div
+      v-if="!selectionMode"
+      class="flex items-center gap-1.5 shrink-0"
+      :class="textOnly ? 'flex-wrap justify-end max-w-1/3 sm:max-w-none' : undefined"
+      @click.stop
+      @auxclick.stop
+    >
       <!-- Star rating -->
       <CommunityRatingBadge :rating="book.communityRating" class="text-xs text-muted-foreground" />
       <div class="hidden sm:flex items-center">
@@ -500,7 +514,7 @@ function handleRowAuxClick(event: MouseEvent) {
           <TriangleAlert class="size-3 shrink-0" />
           <span class="hidden sm:inline">{{ t('book.card.missing') }}</span>
         </span>
-        <template v-if="!isMissing">
+        <template v-if="!isMissing && !textOnly">
           <Tooltip v-for="entry in formatEntries" :key="entry.key">
             <TooltipTrigger as-child>
               <button

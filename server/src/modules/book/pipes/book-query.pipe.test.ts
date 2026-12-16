@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { BookQueryPipe, JumpBucketsQueryPipe } from './book-query.pipe';
+import { BookQueryPipe, LibraryBookQueryPipe, JumpBucketsQueryPipe } from './book-query.pipe';
 
 describe('BookQueryPipe', () => {
   let pipe: BookQueryPipe;
@@ -37,6 +37,27 @@ describe('BookQueryPipe', () => {
     const result = pipe.transform({ pagination: { page: 2, size: 100 } });
     expect(result.pagination.page).toBe(2);
     expect(result.pagination.size).toBe(100);
+  });
+
+  it('accepts title cursor starts and nullable-title boundaries', () => {
+    const libraryPipe = new LibraryBookQueryPipe();
+    expect(libraryPipe.transform({ pagination: { after: null } }).pagination.after).toBeNull();
+    expect(libraryPipe.transform({ pagination: { after: { id: 17, title: null } } }).pagination.after).toEqual({ id: 17, title: null });
+  });
+
+  it('rejects cursors on non-library listings and jump buckets instead of silently ignoring them', () => {
+    expect(() => pipe.transform({ pagination: { after: null } })).toThrow(BadRequestException);
+    expect(() => new JumpBucketsQueryPipe().transform({ pagination: { after: null } })).toThrow(BadRequestException);
+  });
+
+  it.each([
+    { pagination: { after: { id: -1, title: 'A' } } },
+    { pagination: { after: { id: 1 } } },
+    { pagination: { after: null }, collapseLinked: true },
+    { pagination: { after: null }, collapseSeries: true },
+    { pagination: { after: null }, sort: [{ field: 'title', dir: 'desc' }] },
+  ])('rejects invalid or folded cursor queries %j', (query) => {
+    expect(() => new LibraryBookQueryPipe().transform(query)).toThrow(BadRequestException);
   });
 
   it('accepts a valid filter group rule', () => {
