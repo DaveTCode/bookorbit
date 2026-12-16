@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookCard, BookQuery, BooksPage } from '@bookorbit/types'
 import { BOOK_PAGE_SIZE, useBookPage } from '../useBookPage'
 
-const api = vi.hoisted(() => vi.fn())
+const api = vi.hoisted(() => vi.fn<typeof import('@/lib/api').api>())
 vi.mock('@/lib/api', () => ({ api }))
-vi.mock('../useBookProgressRefresh', () => ({ useBookProgressRefresh: vi.fn() }))
+vi.mock('../useBookProgressRefresh', () => ({ useBookProgressRefresh: vi.fn<typeof import('../useBookProgressRefresh').useBookProgressRefresh>() }))
 
 const scopes: ReturnType<typeof effectScope>[] = []
 function setup() {
@@ -19,14 +19,11 @@ function setup() {
 }
 
 function respond(ids: number[], nextCursor: BooksPage['nextCursor'] = null, total = 100000) {
-  api.mockResolvedValueOnce({
-    ok: true,
-    json: async () => ({ items: ids.map((id) => ({ id, title: `Title ${id}` })), total, nextCursor }),
-  })
+  api.mockResolvedValueOnce(Response.json({ items: ids.map((id) => ({ id, title: `Title ${id}` })), total, nextCursor }))
 }
 
 function request(index: number): BookQuery {
-  return JSON.parse(api.mock.calls[index]![1].body)
+  return JSON.parse(String(api.mock.calls[index]![1]?.body))
 }
 
 beforeEach(() => api.mockReset())
@@ -73,7 +70,7 @@ describe('useBookPage', () => {
   })
 
   it('restarts search at the first cursor and ignores stale responses', async () => {
-    let finish!: (value: unknown) => void
+    let finish!: (value: Response) => void
     api.mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve
@@ -84,7 +81,7 @@ describe('useBookPage', () => {
     q.value = 'new search'
     await nextTick()
     await flushPromises()
-    finish({ ok: true, json: async () => ({ items: [{ id: 1 }], total: 1, nextCursor: null }) })
+    finish(Response.json({ items: [{ id: 1 }], total: 1, nextCursor: null }))
     await flushPromises()
     expect(request(1).q).toBe('new search')
     expect(request(1).pagination.after).toBeNull()
@@ -92,7 +89,7 @@ describe('useBookPage', () => {
   })
 
   it('falls back to offset pages when a legacy server omits cursor metadata', async () => {
-    api.mockResolvedValueOnce({ ok: true, json: async () => ({ items: [{ id: 1 }], total: 250 }) })
+    api.mockResolvedValueOnce(Response.json({ items: [{ id: 1 }], total: 250 }))
     const { state } = setup()
     await flushPromises()
     respond([2])
@@ -106,7 +103,7 @@ describe('useBookPage', () => {
     respond([1], cursor)
     const { state } = setup()
     await flushPromises()
-    api.mockResolvedValueOnce({ ok: false, status: 503 })
+    api.mockResolvedValueOnce(new Response(null, { status: 503 }))
     await state.next()
     expect(state.error.value).toBe('HTTP 503')
     expect(state.page.value).toBe(0)
