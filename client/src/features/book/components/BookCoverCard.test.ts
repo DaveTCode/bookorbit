@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { config, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import type { BookCard, ConcreteBookMediaKind, CoverAspectRatio } from '@bookorbit/types'
+import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverCard from './BookCoverCard.vue'
 
@@ -302,6 +303,29 @@ describe('BookCoverCard', () => {
         expect(wrapper.getComponent(BookCoverArtwork).props('hoverBlur')).toBe(false)
       })
     })
+  })
+
+  it('keeps the actions menu outside the hover-only panel while opening, closing and returning focus', async () => {
+    const wrapper = mountCard()
+    const menu = wrapper.getComponent(DropdownMenu)
+    const trigger = wrapper.get('[data-testid="grid-card-kebab"]')
+    expect(menu.element.closest('[data-testid="grid-card-hover-overlay"]')).toBeNull()
+
+    for (const open of [true, false]) {
+      menu.vm.$emit('update:open', open)
+      await wrapper.vm.$nextTick()
+      expect(trigger.isVisible()).toBe(true)
+      expect(wrapper.get('[data-testid="grid-card-kebab"]').element).toBe(trigger.element)
+    }
+
+    menu.getComponent(DropdownMenuContent).vm.$emit('closeAutoFocus', new Event('focus'))
+    await wrapper.vm.$nextTick()
+    expect(trigger.isVisible()).toBe(true)
+  })
+
+  it('shows the missing status badge on a text-only book card', () => {
+    const wrapper = mountCard({ book: makeBook({ status: 'missing' }) })
+    expect(wrapper.text()).toContain('Missing')
   })
 
   describe('touch long-press', () => {

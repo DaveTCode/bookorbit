@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AuthUser, BookDetail, CoverMedium } from '@bookorbit/types'
+import type { AuthUser, BookDetail } from '@bookorbit/types'
+import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
 import EditMetadataTab from '../EditMetadataTab.vue'
 
@@ -24,26 +25,6 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
 
 const reminderUser = ref<AuthUser>({ id: 7, settings: {} } as AuthUser)
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: reminderUser }) }))
-
-const panel = {
-  hasPending: ref(false),
-  pendingMedia: ref<(CoverMedium | null)[]>([]),
-  busy: ref(false),
-  confirm: vi.fn<(media?: (CoverMedium | null)[]) => Promise<boolean>>(),
-  setUrl: vi.fn<(url: string) => void>(),
-  reset: vi.fn<() => void>(),
-}
-
-const CoverEditorPanelStub = defineComponent({
-  name: 'CoverEditorPanel',
-  props: ['book', 'lockedFields', 'disabled'],
-  emits: ['coverChanged', 'toggleLock'],
-  setup(_props, { expose }) {
-    expose(panel)
-    return {}
-  },
-  template: '<div data-test="cover-panel" />',
-})
 
 const MetadataSearchDrawerStub = defineComponent({
   name: 'MetadataSearchDrawer',
@@ -122,7 +103,6 @@ function mountTab(book: BookDetail) {
     props: { book },
     global: {
       stubs: {
-        CoverEditorPanel: CoverEditorPanelStub,
         MetadataSearchDrawer: MetadataSearchDrawerStub,
         MetadataSourceCard: true,
         MetadataFieldLabel: { props: ['field'], template: '<div :data-field="field"><slot name="action" /><slot /></div>' },
@@ -143,6 +123,321 @@ function mountTab(book: BookDetail) {
 function saveButton(wrapper: ReturnType<typeof mountTab>) {
   return wrapper.findAll('button').find((button) => button.text().includes('common.save'))!
 }
+
+describe('EditMetadataTab metadata editing', () => {
+  let savedBook: BookDetail
+
+  beforeEach(() => {
+    reminderUser.value = { id: 7, settings: {} } as AuthUser
+    savedBook = makeBook()
+    vi.mocked(api).mockReset()
+    vi.mocked(api).mockImplementation(async (url, init) => {
+      if (init?.method === 'PATCH') return json({ book: savedBook, write: null, libraryAutoWriteEnabled: false })
+      if (String(url).includes('/metadata-fetch/providers')) return json([])
+      return json({})
+    })
+  })
+
+  it('opens a popover listing only empty fields without opening metadata search', async () => {
+    const wrapper = mountTab(makeBook({ publisher: 'Ace', publishedYear: 1965 }))
+    document.body.append(wrapper.element)
+    await flushPromises()
+
+    const badge = wrapper.get('[aria-label="metadataReminders.missingCount"]')
+    await badge.trigger('click')
+    await flushPromises()
+
+    const popover = document.querySelector('[data-slot="popover-content"]')!
+    expect(popover).not.toBeNull()
+    expect(Array.from(popover.querySelectorAll('li'), (item) => item.textContent)).toEqual([
+      'metadataReminders.fields.language.label',
+      'metadataReminders.fields.pageCount.label',
+      'metadataReminders.fields.isbn.label',
+      'metadataReminders.fields.genres.label',
+      'metadataReminders.fields.tags.label',
+      'metadataReminders.fields.description.label',
+    ])
+    expect(badge.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.findComponent(MetadataSearchDrawerStub).exists()).toBe(false)
+    expect(vi.mocked(api).mock.calls.some(([url]) => String(url).includes('/metadata-fetch/stream'))).toBe(false)
+
+    await wrapper.setProps({ book: makeBook({ publisher: 'Ace', publishedYear: 1965, language: 'en' }) })
+    await flushPromises()
+    expect(popover.textContent).not.toContain('metadataReminders.fields.language.label')
+    wrapper.unmount()
+  })
+
+  it('applies preview ISBNs to the editor and saves them only after Save', async () => {
+    vi.mocked(api).mockImplementation(async (url, init) => {
+      if (String(url).includes('/refresh-metadata?preview=true')) {
+        return json({
+          metadata: { isbn10: '0306406152', isbn13: '9780306406157' },
+          diagnostics: { candidateProviders: ['google'], enabledUnreferencedProviders: [] },
+        })
+      }
+      if (init?.method === 'PATCH') return json({ book: savedBook, write: null, libraryAutoWriteEnabled: false })
+      if (String(url).includes('/metadata-fetch/providers')) return json([])
+      return json({})
+    })
+    const wrapper = mountTab(makeBook())
+    await flushPromises()
+    const autoFillButton = wrapper.findAll('button').find((button) => button.text().includes('book.detail.editMetadata.autoFill'))!
+    await autoFillButton.trigger('click')
+    await flushPromises()
+    expect(patchCalls()).toHaveLength(0)
+    expect((wrapper.get('[data-field="isbn10"] input').element as HTMLInputElement).value).toBe('0306406152')
+    expect((wrapper.get('[data-field="isbn13"] input').element as HTMLInputElement).value).toBe('9780306406157')
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    const body = JSON.parse(patchCalls()[0]![1]!.body as string)
+    expect(body.metadata).toMatchObject({ isbn10: '0306406152', isbn13: '9780306406157' })
+  })
+
+  it('offers the series kind menu and keeps each kind through an auto-filled series', async () => {
+    vi.mocked(api).mockImplementation(async (url, init) => {
+      if (String(url).includes('/refresh-metadata?preview=true')) {
+        return json({
+          metadata: {
+            seriesName: 'Harbor of Lanterns',
+            seriesIndex: '88',
+            seriesMemberships: [
+              { seriesName: 'Harbor of Lanterns', seriesIndex: '88' },
+              { seriesName: 'Lantern Tales', seriesIndex: '1' },
+            ],
+          },
+          diagnostics: { candidateProviders: ['google'], enabledUnreferencedProviders: [] },
+        })
+      }
+      if (init?.method === 'PATCH') return json({ book: savedBook, write: null, libraryAutoWriteEnabled: false })
+      if (String(url).includes('/metadata-fetch/providers')) return json([])
+      return json({})
+    })
+    const wrapper = mountTab(
+      makeBook({
+        seriesName: 'Harbor of Lanterns',
+        seriesIndex: '87',
+        seriesMemberships: [
+          {
+            seriesId: 3,
+            seriesName: 'Harbor of Lanterns',
+            seriesIndex: '87',
+            unit: 'chapter',
+            volumeIndex: null,
+            displayOrder: 0,
+            expectedBookCount: null,
+          },
+        ],
+      }),
+    )
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'SeriesMembershipEditor' }).props('unitEditable')).toBe(true)
+
+    const autoFillButton = wrapper.findAll('button').find((button) => button.text().includes('book.detail.editMetadata.autoFill'))!
+    await autoFillButton.trigger('click')
+    await flushPromises()
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+
+    const body = JSON.parse(patchCalls()[0]![1]!.body as string)
+    expect(body.metadata.seriesMemberships).toEqual([
+      { seriesName: 'Harbor of Lanterns', seriesIndex: '88', expectedBookCount: null, unit: 'chapter' },
+      { seriesName: 'Lantern Tales', seriesIndex: '1', expectedBookCount: null, unit: null },
+    ])
+  })
+
+  it('fills both ISBN fields from a printed ISBN and saves them only after Save', async () => {
+    vi.mocked(api).mockImplementation(async (url, init) => {
+      if (init?.method === 'PATCH') return json({ book: savedBook, write: null, libraryAutoWriteEnabled: false })
+      if (String(url).includes('/metadata-fetch/providers')) return json([])
+      return json({})
+    })
+    const wrapper = mountTab(makeBook({ isbn13: '9781635766264' }))
+    await flushPromises()
+
+    const picker = wrapper.getComponent(IsbnCandidatesPopoverStub)
+    expect(picker.props()).toMatchObject({ bookId: 7, isbn13: '9781635766264' })
+    picker.vm.$emit('select', { isbn13: '9780306406157', isbn10: '0306406152', edition: 'ebook', context: '' })
+    await flushPromises()
+
+    expect(patchCalls()).toHaveLength(0)
+    expect((wrapper.get('[data-field="isbn13"] input').element as HTMLInputElement).value).toBe('9780306406157')
+    expect((wrapper.get('[data-field="isbn10"] input').element as HTMLInputElement).value).toBe('0306406152')
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(JSON.parse(patchCalls()[0]![1]!.body as string).metadata).toMatchObject({ isbn10: '0306406152', isbn13: '9780306406157' })
+  })
+
+  it('leaves a locked ISBN field alone when a printed ISBN is chosen', async () => {
+    vi.mocked(api).mockImplementation(async () => json([]))
+    const wrapper = mountTab(makeBook({ isbn10: '1635766265', lockedFields: ['isbn10'] }))
+    await flushPromises()
+
+    wrapper.getComponent(IsbnCandidatesPopoverStub).vm.$emit('select', { isbn13: '9780306406157', isbn10: '0306406152', edition: null, context: '' })
+    await flushPromises()
+
+    expect((wrapper.get('[data-field="isbn13"] input').element as HTMLInputElement).value).toBe('9780306406157')
+    expect((wrapper.get('[data-field="isbn10"] input').element as HTMLInputElement).value).toBe('1635766265')
+  })
+
+  it('renders a moved external provider only through its compatibility ID field', async () => {
+    vi.mocked(api).mockImplementation(async (url) => {
+      if (String(url).includes('/metadata-fetch/providers')) {
+        return json([{ key: 'lubimyczytac', label: 'LubimyCzytac', identifiable: true, source: 'external' }])
+      }
+      return json({})
+    })
+    const wrapper = mountTab(makeBook({ providerIds: { lubimyczytac: '5212514/nie-zapomnij-nakarmic' } }))
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('#provider-id-lubimyczytacId').element.value).toBe('5212514/nie-zapomnij-nakarmic')
+    expect(wrapper.find('#provider-id-external-lubimyczytac').exists()).toBe(false)
+    expect(wrapper.text()).toContain('1/1')
+  })
+
+  // Issue #1624: identifiers pasted from Amazon carry hyphens and invisible characters.
+  it('saves pasted identifiers cleaned instead of truncated', async () => {
+    vi.mocked(api).mockImplementation(async (url, init) => {
+      if (init?.method === 'PATCH') return json({ book: savedBook, write: null, libraryAutoWriteEnabled: false })
+      if (String(url).includes('/metadata-fetch/providers')) return json([{ key: 'amazon' }, { key: 'google' }, { key: 'audible' }])
+      return json({})
+    })
+    const wrapper = mountTab(makeBook())
+    await flushPromises()
+
+    const isbn13 = wrapper.get<HTMLInputElement>('[data-field="isbn13"] input')
+    const isbn10 = wrapper.get<HTMLInputElement>('[data-field="isbn10"] input')
+    expect(isbn13.attributes('maxlength')).toBeUndefined()
+    expect(isbn10.attributes('maxlength')).toBeUndefined()
+
+    await isbn13.setValue('978-3426226223')
+    await isbn10.setValue('\u200B0-8044-2957-x')
+    await wrapper.get('#provider-id-amazonId').setValue('\u200BB00X47ZVXM')
+    await wrapper.get('#provider-id-audibleId').setValue(' b002v0qk4c ')
+    await wrapper.get('#provider-id-googleBooksId').setValue('zyTC-Al_FPjgYC\u200E')
+
+    expect(isbn13.element.value).toBe('9783426226223')
+    expect(isbn10.element.value).toBe('080442957X')
+
+    await saveButton(wrapper).trigger('click')
+    await flushPromises()
+    const body = JSON.parse(patchCalls()[0]![1]!.body as string)
+    expect(body.metadata).toMatchObject({
+      isbn13: '9783426226223',
+      isbn10: '080442957X',
+      amazonId: 'B00X47ZVXM',
+      audibleId: 'B002V0QK4C',
+      googleBooksId: 'zyTC-Al_FPjgYC',
+    })
+  })
+
+  it('warns when auto-fill used saved results for a provider that was unavailable', async () => {
+    vi.mocked(toast.warning).mockClear()
+    vi.mocked(api).mockImplementation(async (url) => {
+      if (String(url).includes('/refresh-metadata?preview=true')) {
+        return json({
+          metadata: { isbn13: '9780306406157' },
+          diagnostics: {
+            candidateProviders: ['google'],
+            enabledUnreferencedProviders: [],
+            cacheServedProviders: [
+              { provider: 'google', source: 'fallback', stale: true, cachedAt: '2026-10-01T00:00:00.000Z' },
+              { provider: 'amazon', source: 'cache', stale: false, cachedAt: '2026-10-02T00:00:00.000Z' },
+            ],
+          },
+        })
+      }
+      if (String(url).includes('/metadata-fetch/providers')) return json([])
+      return json({})
+    })
+    const wrapper = mountTab(makeBook())
+    await flushPromises()
+    await wrapper.get('[aria-label="book.detail.editMetadata.autoFill"]').trigger('click')
+    await flushPromises()
+
+    expect(toast.warning).toHaveBeenCalledTimes(1)
+    const [message] = vi.mocked(toast.warning).mock.calls[0]!
+    expect(String(message)).toContain('Google Books')
+    expect(String(message)).not.toContain('Amazon')
+  })
+
+  it.each(['isbn10', 'isbn13'] as const)('preserves the %s lock when applying preview ISBNs', async (lockedField) => {
+    vi.mocked(api).mockImplementation(async (url) => {
+      if (String(url).includes('/refresh-metadata?preview=true')) {
+        return json({
+          metadata: { isbn10: '0306406152', isbn13: '9780306406157' },
+          diagnostics: { candidateProviders: ['google'], enabledUnreferencedProviders: [] },
+        })
+      }
+      if (String(url).includes('/metadata-fetch/providers')) return json([])
+      return json({})
+    })
+    const wrapper = mountTab(makeBook({ lockedFields: [lockedField] }))
+    await flushPromises()
+    await wrapper.get('[aria-label="book.detail.editMetadata.autoFill"]').trigger('click')
+    await flushPromises()
+    expect((wrapper.get(`[data-field="${lockedField}"] input`).element as HTMLInputElement).value).toBe('')
+    const unlockedField = lockedField === 'isbn10' ? 'isbn13' : 'isbn10'
+    expect((wrapper.get(`[data-field="${unlockedField}"] input`).element as HTMLInputElement).value).toBe(
+      unlockedField === 'isbn10' ? '0306406152' : '9780306406157',
+    )
+  })
+
+  it('opens reminder preferences from the popover without leaving the unsaved book form', async () => {
+    const wrapper = mountTab(makeBook())
+    document.body.append(wrapper.element)
+    await flushPromises()
+    await wrapper.get('[data-field="title"] input').setValue('Unsaved title')
+    await wrapper.get('[aria-label="metadataReminders.missingCount"]').trigger('click')
+    await flushPromises()
+    const customize = document.querySelector<HTMLButtonElement>('[data-slot="popover-content"] button')!
+    customize.click()
+    await flushPromises()
+    const sheet = document.querySelector('[data-slot="sheet-content"]')!
+    expect(sheet).not.toBeNull()
+    expect(sheet.textContent).toContain('metadataReminders.title')
+    expect(patchCalls()).toHaveLength(0)
+    expect((wrapper.get('[data-field="title"] input').element as HTMLInputElement).value).toBe('Unsaved title')
+    wrapper.unmount()
+  })
+
+  it('hides reminders when the only absent identifier is ISBN-10', async () => {
+    const wrapper = mountTab(
+      makeBook({
+        isbn13: '9780593419113',
+        publisher: 'Penguin',
+        publishedDate: '2023-04-25',
+        language: 'en',
+        pageCount: 272,
+        genres: ['Cooking'],
+        tags: ['Food'],
+        description: 'A cookbook',
+      }),
+    )
+    await flushPromises()
+    expect(wrapper.find('[aria-label="metadataReminders.missingCount"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('returns focus to the editor when preferences remove the badge that opened the sheet', async () => {
+    reminderUser.value.settings.metadataReminderPreferences = { fields: ['isbn'] }
+    const wrapper = mountTab(makeBook())
+    document.body.append(wrapper.element)
+    await flushPromises()
+    await wrapper.get('[aria-label="metadataReminders.missingCount"]').trigger('click')
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('[data-slot="popover-content"] button')!.click()
+    await flushPromises()
+    document.querySelector<HTMLInputElement>('[data-slot="sheet-content"] input[value="isbn"]')!.click()
+    await flushPromises()
+    expect(wrapper.find('[aria-label="metadataReminders.missingCount"]').exists()).toBe(false)
+    document.querySelector<HTMLButtonElement>('[data-slot="sheet-content"] [data-slot="sheet-footer"] button')!.click()
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1')
+    expect(wrapper.element.contains(document.activeElement)).toBe(true)
+    wrapper.unmount()
+  })
+})
 
 describe('EditMetadataTab audiobook fields', () => {
   const AUDIO_FIELDS = ['narrators', 'durationSeconds', 'abridged']

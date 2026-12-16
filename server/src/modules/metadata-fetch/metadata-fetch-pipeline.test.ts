@@ -2019,6 +2019,81 @@ describe('MetadataFetchPipeline', () => {
     expect(preferencesService.getForLibrary).toHaveBeenCalledWith(10, global);
     expect(result).toEqual([MetadataProviderKey.KOBO, MetadataProviderKey.GOOGLE]);
   });
+  describe('media-aware metadata fetching', () => {
+    const EBOOK_ONLY: CoverMedia = { hasEbook: true, hasAudio: false };
+    const AUDIO_ONLY: CoverMedia = { hasEbook: false, hasAudio: true };
+
+    function usePreferences(mutate?: (preferences: MetadataFetchPreferences) => void): void {
+      const preferences = new MetadataPreferenceResolver().getDefaultPreferences();
+      mutate?.(preferences);
+      preferencesService.getGlobal.mockResolvedValue(preferences);
+      resolver.resolve.mockReturnValue(preferences);
+      resolver.withForwardCompatibility.mockReturnValue(preferences);
+    }
+
+    beforeEach(() => usePreferences());
+
+    it('never asks an audiobook provider about a book without audio, even with a stored Audible id', async () => {
+      registry.all.mockReturnValue(
+        [MetadataProviderKey.GOOGLE, MetadataProviderKey.ITUNES, MetadataProviderKey.AUDIBLE, MetadataProviderKey.LIBROFM].map((key) => ({
+          key,
+        })) as never,
+      );
+      fetchService.searchCandidates.mockReturnValue(of(candidate(MetadataProviderKey.GOOGLE, 'dune', { title: 'Dune' })));
+
+      const { resolved } = await pipeline.runWithSources(
+        { title: 'Dune', isAudiobook: false, existingProviderIds: { [MetadataProviderKey.AUDIBLE]: 'B0STORED' } },
+        {},
+        undefined,
+        { coverMedia: EBOOK_ONLY },
+      );
+
+      expect(fetchService.searchCandidates).toHaveBeenCalledTimes(1);
+      const [params, providers] = fetchService.searchCandidates.mock.calls[0]!;
+      expect(providers).not.toContain(MetadataProviderKey.AUDIBLE);
+      expect(providers).not.toContain(MetadataProviderKey.LIBROFM);
+      expect(params.includeAudiobookProviders).toBeUndefined();
+      expect(resolved.title).toBe('Dune');
+    });
+
+    it("keeps a book's own chapters under any narrators rule, and fills a book that has none", async () => {
+      const chapters = [{ title: 'From Audnexus', startMs: 0 }];
+      registry.all.mockReturnValue([{ key: MetadataProviderKey.AUDNEXUS }] as never);
+      fetchService.searchCandidates.mockReturnValue(
+        of(candidate(MetadataProviderKey.AUDNEXUS, 'dune', { title: 'Dune', authors: ['Frank Herbert'], chapters })),
+      );
+      const existing = { chapters: [{ title: 'Own chapter', startMs: 0 }] };
+
+      usePreferences((preferences) => {
+        preferences.fields.narrators = { enabled: true, providers: [MetadataProviderKey.AUDNEXUS], mergeStrategy: 'fillMissing' };
+      });
+      const kept = await pipeline.runWithSources({ title: 'Dune', isAudiobook: true }, existing, undefined, { coverMedia: AUDIO_ONLY });
+      expect(kept.resolved.chapters).toBeUndefined();
+
+      usePreferences((preferences) => {
+        preferences.fields.narrators = { enabled: true, providers: [MetadataProviderKey.AUDNEXUS], mergeStrategy: 'overwriteIfProvided' };
+      });
+      const overwritten = await pipeline.runWithSources({ title: 'Dune', isAudiobook: true }, existing, undefined, { coverMedia: AUDIO_ONLY });
+      expect(overwritten.resolved.chapters).toBeUndefined();
+
+      usePreferences((preferences) => {
+        preferences.fields.narrators = { enabled: true, providers: [MetadataProviderKey.AUDNEXUS], mergeStrategy: 'fillMissing' };
+      });
+      const filled = await pipeline.runWithSources({ title: 'Dune', isAudiobook: true }, { chapters: [] }, undefined, { coverMedia: AUDIO_ONLY });
+      expect(filled.resolved.chapters).toEqual(chapters);
+    });
+
+    it('narrows the effective provider keys to a book without audio', async () => {
+      registry.all.mockReturnValue(
+        [MetadataProviderKey.GOOGLE, MetadataProviderKey.AUDIBLE, MetadataProviderKey.LIBROFM].map((key) => ({ key })) as never,
+      );
+
+      await expect(pipeline.getEffectiveProviderKeys(undefined, EBOOK_ONLY)).resolves.toEqual([MetadataProviderKey.GOOGLE]);
+      await expect(pipeline.getEffectiveProviderKeys(undefined, AUDIO_ONLY)).resolves.toEqual(
+        expect.arrayContaining([MetadataProviderKey.GOOGLE, MetadataProviderKey.AUDIBLE, MetadataProviderKey.LIBROFM]),
+      );
+    });
+  });
 });
 
 function makeProviderConfig(overrides: Partial<ProviderConfigurations> = {}): ProviderConfigurations {
