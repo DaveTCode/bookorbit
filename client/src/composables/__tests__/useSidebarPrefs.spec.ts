@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref, type EffectScope } from 'vue'
 import type { AuthUser } from '@bookorbit/types'
 
 const user = ref<Partial<AuthUser> | null>(null)
@@ -14,18 +14,34 @@ vi.mock('@/lib/api', () => ({
   api: (...args: unknown[]) => apiMock(...args),
 }))
 
-async function loadModule() {
-  return import('../useSidebarPrefs')
-}
-
 describe('useSidebarPrefs', () => {
+  let scope: EffectScope
+  let resetPrefs: (() => void) | undefined
+
+  async function loadModule() {
+    const module = await import('../useSidebarPrefs')
+    resetPrefs = module.resetSidebarPrefs
+    return {
+      ...module,
+      useSidebarPrefs: () => scope.run(module.useSidebarPrefs)!,
+    }
+  }
+
   beforeEach(async () => {
+    scope = effectScope()
     vi.resetModules()
     vi.clearAllMocks()
     localStorage.clear()
     apiMock.mockResolvedValue({ ok: true })
     meMock.mockResolvedValue(undefined)
     user.value = { id: 7, settings: {} }
+  })
+
+  afterEach(() => {
+    scope.stop()
+    resetPrefs?.()
+    resetPrefs = undefined
+    vi.useRealTimers()
   })
 
   describe('parseSidebarConfig', () => {
@@ -221,7 +237,6 @@ describe('useSidebarPrefs', () => {
           }),
         }),
       )
-      vi.useRealTimers()
     })
 
     it('persists a layout change in its own settings key', async () => {
@@ -246,7 +261,6 @@ describe('useSidebarPrefs', () => {
         primaryStyle: 'icons',
         groupStyles: { reading: 'icons' },
       })
-      vi.useRealTimers()
     })
 
     it('hydrates the layout from the signed-in user settings', async () => {
@@ -308,7 +322,6 @@ describe('useSidebarPrefs', () => {
 
       await vi.advanceTimersByTimeAsync(1000)
       expect(apiMock).toHaveBeenCalledTimes(1)
-      vi.useRealTimers()
     })
 
     it('moves the unscoped width to the user-scoped key', async () => {

@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, reactive, ref, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { BookDetail, BookLinksChangedEvent, BookMergedEvent, BookProgressChangedEvent } from '@bookorbit/types'
 import BookDetailView from '../BookDetailView.vue'
+
+afterEach(async () => {
+  await vi.dynamicImportSettled()
+})
 
 const mockState = vi.hoisted(() => ({
   route: null as unknown as { params: { bookId: string }; query: Record<string, unknown> },

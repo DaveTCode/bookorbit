@@ -161,7 +161,7 @@ describe('StorygraphLinkedBooks', () => {
     const editionLinks = wrapper.findAll('a[target="_blank"]').map((a) => a.attributes('href'))
     expect(editionLinks).toContain('https://app.thestorygraph.com/books/sg-9')
     const cover = wrapper.find('img[src="https://cdn.thestorygraph.com/covers/sg-1.jpg"]')
-    expect(cover.exists()).toBe(true)
+    expect(cover.exists()).toBe(false)
     // sg-1 is the currently linked edition (matches storygraphBookId in makeBook)
     const currentButton = wrapper.findAll('button').find((b) => b.text().trim() === 'Current')
     expect(currentButton).toBeDefined()

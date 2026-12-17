@@ -63,7 +63,7 @@ watch(
     coverFailed.value = false
   },
 )
-const showCover = computed(() => Boolean(props.coverUrl) && !coverFailed.value)
+const showCover = computed(() => BOOK_COVERS_ENABLED && Boolean(props.coverUrl) && !coverFailed.value)
 
 function formatDuration(seconds: number): string {
   const hours = Math.floor(seconds / 3600)
@@ -183,7 +183,7 @@ function fileDetail(file: BookRequestReviewFile): string {
           <p class="mt-3.5 mb-1.5 text-xs font-semibold text-foreground">{{ t('bookRequests.review.editionTitle') }}</p>
           <div class="flex items-start gap-3">
             <img
-              v-if="BOOK_COVERS_ENABLED && showCover"
+              v-if="showCover"
               :src="coverUrl ?? undefined"
               :alt="t('bookRequests.review.importedCover')"
               class="h-[60px] w-10 shrink-0 rounded-xs border border-border object-cover"

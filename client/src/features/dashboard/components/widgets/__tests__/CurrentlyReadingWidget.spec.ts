@@ -51,27 +51,14 @@ function mountWidget(fileFormat: string | null, overrides: Partial<CurrentlyRead
   })
 }
 
-describe('CurrentlyReadingWidget comic spine flag', () => {
-  it('marks comic books as comics for the cover surface and artwork', async () => {
-    const wrapper = mountWidget('cbz')
+describe('CurrentlyReadingWidget cover-free entries', () => {
+  it.each(['cbz', 'epub', null])('shows the reading entry without artwork for %s files', async (format) => {
+    const wrapper = mountWidget(format)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('true')
-    expect(wrapper.find('[data-testid="artwork"]').attributes('data-comic')).toBe('true')
-  })
-
-  it('does not mark non-comic books as comics', async () => {
-    const wrapper = mountWidget('epub')
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('false')
-  })
-
-  it('treats a null file format as non-comic', async () => {
-    const wrapper = mountWidget(null)
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('false')
+    expect(wrapper.text()).toContain('Saga')
+    expect(wrapper.find('[data-testid="surface"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 })
 

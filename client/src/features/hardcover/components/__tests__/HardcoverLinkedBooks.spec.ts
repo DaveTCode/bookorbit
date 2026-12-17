@@ -160,7 +160,7 @@ describe('HardcoverLinkedBooks', () => {
     expect(wrapper.text()).toContain('Ace Books')
     expect(wrapper.text()).toContain('First Printing')
     const cover = wrapper.find('img[src="https://assets.hardcover.app/covers/200.jpg"]')
-    expect(cover.exists()).toBe(true)
+    expect(cover.exists()).toBe(false)
 
     // edition 200 is the currently selected edition (matches hardcoverEditionId in makeBook)
     const currentButton = wrapper.findAll('button').find((b) => b.text().trim() === 'Current')

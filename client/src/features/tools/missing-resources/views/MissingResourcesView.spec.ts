@@ -80,10 +80,10 @@ describe('MissingResourcesView', () => {
     expect(api.getMissingResourcesSummary).not.toHaveBeenCalled()
   })
 
-  it('lists the missing books with a tab per permitted category', async () => {
+  it('lists missing books without cover categories even with cleanup permission', async () => {
     const wrapper = await mountView()
 
-    expect(wrapper.findAll('[role="tab"]')).toHaveLength(3)
+    expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text())).toEqual([expect.stringContaining('Missing books')])
     expect(wrapper.text()).toContain('2 books with missing files')
     expect(wrapper.text()).toContain('Book 1')
   })
@@ -95,14 +95,6 @@ describe('MissingResourcesView', () => {
     const tabs = wrapper.findAll('[role="tab"]').map((tab) => tab.text())
     expect(tabs).toHaveLength(1)
     expect(tabs[0]).toContain('Missing books')
-  })
-
-  it('disables the cover tabs until a sweep has completed', async () => {
-    const wrapper = await mountView()
-
-    const tabs = wrapper.findAll('[role="tab"]')
-    expect((tabs[1]!.element as HTMLButtonElement).disabled).toBe(true)
-    expect((tabs[2]!.element as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows missing books without offering cleanup to a viewer', async () => {
@@ -145,29 +137,13 @@ describe('MissingResourcesView', () => {
     wrapper.unmount()
   })
 
-  it('starts a cover sweep from the panel', async () => {
-    vi.mocked(api.startCoverSweep).mockResolvedValue({
-      status: 'running',
-      processedBooks: 0,
-      totalBooks: 10,
-      progressPercent: 0,
-      brokenCovers: 0,
-      orphanedCoverDirs: 0,
-      orphanedBytes: 0,
-      truncated: false,
-      errorCode: null,
-      startedAt: '2026-08-01T00:00:00.000Z',
-      completedAt: null,
-    })
-    vi.mocked(api.getCoverSweep).mockResolvedValue(null)
+  it('does not offer or request a cover sweep', async () => {
     const wrapper = await mountView()
 
     const runButton = wrapper.findAll('button').find((button) => button.text().includes('Run check'))
-    await runButton!.trigger('click')
-    await flushPromises()
-
-    expect(api.startCoverSweep).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('Checked 0 of 10 books')
+    expect(runButton).toBeUndefined()
+    expect(api.startCoverSweep).not.toHaveBeenCalled()
+    expect(api.getCoverSweep).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })
