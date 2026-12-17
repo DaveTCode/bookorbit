@@ -730,10 +730,9 @@ describe('SeriesDetailView', () => {
     expect(sheet.attributes('data-book-ids')).toBe('')
   })
 
-  it('scales and centers square lead covers in the series header stack', async () => {
-    const lead = makeBook({ id: 7, seriesIndex: '1', hasCover: true })
+  it('keeps the series heading and lead title without rendering legacy cover art', async () => {
     mocks.fetchSeriesBooks.mockResolvedValueOnce({
-      items: [lead],
+      items: [makeBook({ id: 7, title: 'The First Story', seriesIndex: '1', hasCover: true, coverVersion: 'ebook:v2:-', coverAspectRatio: '1/1' })],
       total: 1,
       page: 0,
       size: 8,
@@ -744,40 +743,9 @@ describe('SeriesDetailView', () => {
     await flushPromises()
     await nextTick()
 
-    const artwork = wrapper.getComponent(BookCoverArtworkStub)
-    artwork.vm.$emit('load', 1)
-    await nextTick()
-
-    const style = wrapper.get('[data-testid="lead-cover-artwork"]').element.parentElement?.getAttribute('style') ?? ''
-    expect(style).toContain('scale(1.25)')
-    expect(style).toContain('transform-origin: center bottom')
-    expect(style).toContain('translateY(-12.5%)')
-    expect(style).toContain('aspect-ratio: 1 / 1')
-    expect(style).toContain('--lead-cover-hover-translate-y: calc(-12px - 12.5%)')
-    expect(style).toContain('--lead-cover-hover-scale: 1.2875')
-    expect(wrapper.get('[data-testid="lead-cover-artwork"]').attributes('data-mode')).toBe('natural-bottom')
-    expect(wrapper.get('[data-testid="lead-cover-artwork"]').attributes('data-frame-aspect-ratio')).toBe('1/1')
-
-    artwork.vm.$emit('load', 1)
-    await nextTick()
-    const secondStyle = wrapper.get('[data-testid="lead-cover-artwork"]').element.parentElement?.getAttribute('style') ?? ''
-    expect(secondStyle).toBe(style)
-  })
-
-  it('requests each lead cover by the version its book card carries, so a changed cover is a new url', async () => {
-    mocks.fetchSeriesBooks.mockResolvedValueOnce({
-      items: [makeBook({ id: 7, seriesIndex: '1', hasCover: true, coverVersion: 'ebook:v2:-' })],
-      total: 1,
-      page: 0,
-      size: 8,
-      seriesInfo: makeSeriesInfo(),
-    })
-
-    const wrapper = mountView()
-    await flushPromises()
-    await nextTick()
-
-    expect(wrapper.get('[data-testid="lead-cover-artwork"]').attributes('src')).toBe('/covers/7?v=ebook:v2:-')
+    expect(wrapper.get('h1').text()).toBe('The Series')
+    expect(wrapper.text()).toContain('The First Story')
+    expect(wrapper.findComponent(BookCoverArtworkStub).exists()).toBe(false)
   })
 
   it('keeps its loaded books when the route moves on and back while the view is kept alive', async () => {

@@ -353,7 +353,7 @@ describe('BookDockFileSheet', () => {
     }
   })
 
-  it('waits for extraction and preserves embedded metadata when applying a cover', async () => {
+  it('waits for extraction and preserves embedded metadata when applying search results', async () => {
     const pending = makeFile({ fileName: 'Dune.epub', format: 'epub', status: 'pending', embeddedMetadata: null })
     const wrapper = mountSheet(pending)
     const searchButton = () => wrapper.findAll('button').find((button) => button.text().trim() === 'Search')
@@ -370,8 +370,8 @@ describe('BookDockFileSheet', () => {
     expect(workspace.props('searchDefaults')).toMatchObject({ title: 'Dune', author: 'Frank Herbert' })
 
     await wrapper.setProps({ file: { ...pending, status: 'ready', embeddedMetadata } })
-    workspace.vm.$emit('apply', { formPatch: {}, coverUrl: 'https://covers.example/dune.jpg' })
-    expect(mocks.saveMetadata).toHaveBeenCalledWith(1, expect.objectContaining({ ...embeddedMetadata, coverUrl: 'https://covers.example/dune.jpg' }))
+    workspace.vm.$emit('apply', { formPatch: { subtitle: 'A novel' } })
+    expect(mocks.saveMetadata).toHaveBeenCalledWith(1, expect.objectContaining({ ...embeddedMetadata, subtitle: 'A novel' }))
   })
 
   it('persists every metadata field emitted by the search diff', async () => {
@@ -421,7 +421,7 @@ describe('BookDockFileSheet', () => {
         hardcoverEditionId: 'hardcover-edition',
         openLibraryId: 'OL1W',
         comicMetadata: { issueNumber: '1', pencillers: ['Artist'] },
-        coverUrl: 'https://covers.example/dune.jpg',
+        coverUrl: undefined,
       }),
     )
   })
@@ -486,7 +486,7 @@ describe('BookDockFileSheet', () => {
     expect(mocks.fetchReadAlong).not.toHaveBeenCalled()
   })
 
-  it('searches a docked audio file as an audiobook and stages the audiobook cover it picks', async () => {
+  it('searches a docked audio file as an audiobook and saves narration without cover art', async () => {
     const candidate: MetadataCandidate = { provider: 'audible', providerId: 'B0DUNE', title: 'Dune' }
     mocks.filteredResults.push(candidate)
     const wrapper = mountSheet(makeFile({ fileName: 'Dune.m4b', format: 'm4b' }))
@@ -496,13 +496,10 @@ describe('BookDockFileSheet', () => {
     const workspace = wrapper.getComponent(WorkspaceStub)
     workspace.vm.$emit('search', { title: 'Dune', author: 'Frank Herbert', isbn: '' })
     expect(mocks.search).toHaveBeenLastCalledWith({ title: 'Dune', author: 'Frank Herbert', isbn: '', mediaKind: 'audiobook' })
-    expect(workspace.props('coverMedium')).toBe('audio')
-    expect(workspace.props('coverPriority')).toEqual(['audible'])
-
-    workspace.vm.$emit('apply', { formPatch: {}, audioCoverUrl: 'https://covers.example/dune-audio.jpg' })
+    workspace.vm.$emit('apply', { formPatch: { narrators: ['Simon Vance'] }, audioCoverUrl: 'https://covers.example/dune-audio.jpg' })
     await wrapper.vm.$nextTick()
 
-    expect(mocks.saveMetadata).toHaveBeenCalledWith(1, expect.objectContaining({ coverUrl: 'https://covers.example/dune-audio.jpg' }))
+    expect(mocks.saveMetadata).toHaveBeenCalledWith(1, expect.objectContaining({ narrators: ['Simon Vance'], coverUrl: undefined }))
   })
 
   it('requests confirmation before discarding the file', async () => {
