@@ -48,19 +48,13 @@ function mountWidget(fileFormat: string | null) {
   })
 }
 
-describe('LongWaitWidget comic spine flag', () => {
-  it('marks comic books as comics for the cover surface and artwork', async () => {
-    const wrapper = mountWidget('cb7')
+describe('LongWaitWidget cover-free entries', () => {
+  it.each(['cb7', 'pdf'])('shows the waiting book without artwork for %s files', async (format) => {
+    const wrapper = mountWidget(format)
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('true')
-    expect(wrapper.find('[data-testid="artwork"]').attributes('data-comic')).toBe('true')
-  })
-
-  it('does not mark non-comic books as comics', async () => {
-    const wrapper = mountWidget('pdf')
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="surface"]').attributes('data-comic')).toBe('false')
+    expect(wrapper.text()).toContain('Bone')
+    expect(wrapper.find('[data-testid="surface"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 })

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ArrowLeft, Loader2, Pencil, X } from '@lucide/vue'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
-import type { BookCard } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type BookCard } from '@bookorbit/types'
 import { useBookCoverAspectRatio } from '../../composables/useBookCoverAspectRatio'
 import { useBookDetail } from '../../composables/useBookDetail'
 import { useMetadataLocks } from '../../composables/useMetadataLocks'
@@ -82,7 +82,7 @@ async function handleToggleCoverLock(field: 'cover' | 'audioCover') {
 </script>
 
 <template>
-  <DialogRoot :open="book !== null" @update:open="handleOpenChange">
+  <DialogRoot v-if="BOOK_COVERS_ENABLED" :open="book !== null" @update:open="handleOpenChange">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-scrim" />
       <DialogContent

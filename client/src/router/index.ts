@@ -219,9 +219,8 @@ export const routes: RouteRecordRaw[] = [
           },
           {
             path: 'appearance/book-covers',
+            redirect: { name: 'settings-appearance-theme' },
             name: 'settings-appearance-book-covers',
-            component: () => import('@/features/settings/AppearanceBookCoverSettings.vue'),
-            meta: { maxWidth: 'max-w-4xl', title: () => t('titles.appearance.book-covers') },
           },
           {
             path: 'appearance/icons',

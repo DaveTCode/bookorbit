@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, ChevronDown, Newspaper } from '@lucide/vue'
@@ -82,7 +83,7 @@ function handleEditDates() {
 
 <template>
   <div ref="root" class="year-row" :class="{ 'is-open': open }" :data-year="group.year ?? 'none'">
-    <span class="year-covers" aria-hidden="true">
+    <span v-if="BOOK_COVERS_ENABLED" class="year-covers" aria-hidden="true">
       <img
         v-for="cover in shownCovers"
         :key="cover.bookId"

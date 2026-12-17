@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SQL, and, asc, desc, eq, exists, inArray, isNull, max, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
-import type { AuthorGender, ContentFilterRules } from '@bookorbit/types';
+import { BOOK_COVERS_ENABLED, type AuthorGender, type ContentFilterRules } from '@bookorbit/types';
 import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
 import { accentInsensitiveIlike, buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
 import { DB } from '../../db';
@@ -511,6 +511,7 @@ export class AuthorsRepository {
    * one index lookup per author on the page instead of widening the grouped join.
    */
   private coverBookIdExpr(libraryIds: number[]): SQL<number | null> {
+    if (!BOOK_COVERS_ENABLED) return sql<number | null>`NULL`;
     return sql<number | null>`(
       SELECT cb.id
       FROM ${bookAuthors} cba

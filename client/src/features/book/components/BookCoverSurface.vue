@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BookCoverDisplayMode } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type BookCoverDisplayMode } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 
@@ -34,9 +34,9 @@ const shadowStrengthMode = computed(() => bookShadowStrength?.value ?? 'default'
 const coverDisplayMode = computed(() => props.displayMode ?? bookCoverDisplayMode?.value ?? 'blurred-fit')
 
 const classes = computed(() => [
-  'book-cover-surface',
-  props.size === 'mini' ? 'book-cover-surface--mini' : '',
-  props.interactive ? 'book-cover-surface--interactive' : '',
+  BOOK_COVERS_ENABLED ? 'book-cover-surface' : '',
+  BOOK_COVERS_ENABLED && props.size === 'mini' ? 'book-cover-surface--mini' : '',
+  BOOK_COVERS_ENABLED && props.interactive ? 'book-cover-surface--interactive' : '',
 ])
 </script>
 

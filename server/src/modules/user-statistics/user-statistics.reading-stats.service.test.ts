@@ -165,7 +165,7 @@ describe('UserStatisticsService My Reading routes', () => {
           id: 5,
           bookId: 10,
           bookTitle: 'A Book',
-          hasCover: true,
+          hasCover: false,
           coverVersion: '2026-04-01T00:00:00.000Z',
           format: 'epub',
           medium: 'reading',
@@ -236,7 +236,7 @@ describe('UserStatisticsService My Reading routes', () => {
     ]);
     expect(result.books[0]).toEqual(
       expect.objectContaining({
-        hasCover: true,
+        hasCover: false,
         coverVersion: '2026-01-01T00:00:00.000Z',
         lastReadAt: '2026-04-07T21:00:00.000Z',
         authors: ['Writer'],

@@ -290,25 +290,4 @@ describe('BookQuickView', () => {
     expect(libroFmLink.attributes('href')).toBe('https://libro.fm/audiobooks/9781234567890')
     expect(libroFmLink.find('img[alt="Libro.fm"][src="/assets/provider-icons/librofm.svg"]').exists()).toBe(true)
   })
-
-  it('shrinks natural-bottom quick-view cover to the loaded cover ratio', async () => {
-    displaySettings.bookCoverDisplayMode.value = 'natural-bottom'
-    detailRef.value = makeDetail({ coverSource: 'extracted' })
-
-    const wrapper = mount(BookQuickView, {
-      props: {
-        open: true,
-        bookId: 42,
-      },
-      global: globalStubs,
-    })
-    const image = wrapper.get('img[alt="Quick View Book"]')
-    Object.defineProperty(image.element, 'naturalWidth', { configurable: true, value: 1200 })
-    Object.defineProperty(image.element, 'naturalHeight', { configurable: true, value: 600 })
-
-    await image.trigger('load')
-
-    const surface = wrapper.get('.book-cover-surface')
-    expect(surface.attributes('style')).toContain('aspect-ratio: 2 / 1')
-  })
 })

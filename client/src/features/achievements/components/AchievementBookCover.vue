@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { BookOpen } from '@lucide/vue'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
@@ -25,6 +26,7 @@ function handleError() {
 
 <template>
   <span
+    v-if="BOOK_COVERS_ENABLED"
     class="relative flex aspect-[2/3] shrink-0 items-center justify-center overflow-hidden rounded-[3px] border border-border bg-muted"
     aria-hidden="true"
   >

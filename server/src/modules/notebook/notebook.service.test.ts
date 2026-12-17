@@ -154,7 +154,8 @@ describe('NotebookService.entries', () => {
     expect(result.books['6']).toMatchObject({
       id: 6,
       title: 'Book 6',
-      coverVersion: `legacy:${at.toISOString()}`,
+      hasCover: false,
+      coverVersion: null,
       coverAspectRatio: '1/1',
       readFileId: 60,
     });

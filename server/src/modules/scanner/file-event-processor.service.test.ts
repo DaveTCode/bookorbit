@@ -433,15 +433,15 @@ describe('handleCreate — file', () => {
     await expect(makeService().handleCreate('/books/Author/Book/metadata.opf')).resolves.toEqual({ type: 'noop' });
   });
 
-  it('rescans a book folder when a folder image appears or changes in it', async () => {
+  it('ignores folder image changes without resolving books or rescanning', async () => {
     mockStat.mockResolvedValue(makeFileStat());
     mockRepo.findBooksByFolderPath.mockResolvedValue([
       { id: 3, folderPath: '/books/Author/Book/Nested', status: 'present' },
       { id: 4, folderPath: '/books/Author/Book', status: 'present' },
     ] as any);
 
-    await expect(makeService().handleCreate('/books/Author/Book/folder.jpg')).resolves.toEqual({ type: 'scan-required', scope: 'file' });
-    expect(mockRepo.findBooksByFolderPath).toHaveBeenCalledWith('/books/Author/Book', undefined);
+    await expect(makeService().handleCreate('/books/Author/Book/folder.jpg')).resolves.toEqual({ type: 'noop' });
+    expect(mockRepo.findBooksByFolderPath).not.toHaveBeenCalled();
   });
 
   it('ignores a folder image beside a missing book', async () => {

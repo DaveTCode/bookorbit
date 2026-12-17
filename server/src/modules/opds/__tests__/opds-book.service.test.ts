@@ -640,7 +640,7 @@ describe('OpdsBookService', () => {
           id: 1,
           seriesName: 'Dune',
           previews: [
-            { id: 10, title: 'Dune', hasCover: true, seriesIndex: '1', addedAt: at, updatedAt: at },
+            { id: 10, title: 'Dune', hasCover: false, seriesIndex: '1', addedAt: at, updatedAt: at },
             { id: 11, title: 'Dune Messiah', hasCover: false, seriesIndex: null, addedAt: at, updatedAt: at },
           ],
         }),
@@ -1003,7 +1003,7 @@ describe('OpdsBookService', () => {
         id: 1,
         title: 'First',
         seriesId: 42,
-        hasCover: true,
+        hasCover: false,
         authors: ['Author One'],
         files: [expect.objectContaining({ id: 10, format: 'epub' }), expect.objectContaining({ id: 11, format: 'mobi' })],
       }),

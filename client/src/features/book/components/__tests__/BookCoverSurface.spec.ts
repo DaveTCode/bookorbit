@@ -13,15 +13,15 @@ afterEach(() => {
 })
 
 describe('BookCoverSurface', () => {
-  it('applies base, size, and interactive classes', () => {
+  it('preserves slotted content without decorative jacket classes', () => {
     const wrapper = mount(BookCoverSurface, {
       props: { size: 'mini', interactive: true },
       slots: { default: '<div class="content" />' },
     })
 
-    expect(wrapper.classes()).toContain('book-cover-surface')
-    expect(wrapper.classes()).toContain('book-cover-surface--mini')
-    expect(wrapper.classes()).toContain('book-cover-surface--interactive')
+    expect(wrapper.classes()).not.toContain('book-cover-surface')
+    expect(wrapper.classes()).not.toContain('book-cover-surface--mini')
+    expect(wrapper.classes()).not.toContain('book-cover-surface--interactive')
     expect(wrapper.find('.content').exists()).toBe(true)
   })
 

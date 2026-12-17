@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { ref, watch } from 'vue'
 import { BookOpen } from '@lucide/vue'
 
@@ -29,7 +30,7 @@ function handleError() {
 
 <template>
   <img
-    v-if="src && !broken"
+    v-if="BOOK_COVERS_ENABLED && src && !broken"
     :src="src"
     alt=""
     loading="lazy"
@@ -37,7 +38,12 @@ function handleError() {
     :class="props.class"
     @error="handleError"
   />
-  <div v-else class="flex shrink-0 items-center justify-center rounded-md border border-border bg-muted" :class="props.class" aria-hidden="true">
+  <div
+    v-else-if="BOOK_COVERS_ENABLED"
+    class="flex shrink-0 items-center justify-center rounded-md border border-border bg-muted"
+    :class="props.class"
+    aria-hidden="true"
+  >
     <BookOpen :size="iconSize" class="text-muted-foreground" />
   </div>
 </template>

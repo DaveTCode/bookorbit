@@ -68,9 +68,8 @@ export class BookMetadataFetchEligibilityService {
       case 'abridged':
         return book.hasAudioCoverMedia && book.abridged === null;
       case 'cover':
-        return book.coverSource === null;
       case 'audioCover':
-        return book.hasAudioCoverMedia && !book.hasAudioCover;
+        return false;
       case 'title':
         return book.title === null || book.title === '';
       case 'subtitle':

@@ -1,4 +1,5 @@
 import { PathService } from '../path/path.service';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { libraryFilePolicy, readOnlyLibraryError } from '../../common/services/library-file-policy';
 import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
@@ -14,7 +15,6 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { lstat, mkdtemp, rm, stat, rename } from 'fs/promises';
 import { and, inArray, type SQL } from 'drizzle-orm';
 
@@ -358,7 +358,6 @@ function withoutRootFormatRules(filter: GroupRule | undefined): GroupRule | unde
 @Injectable()
 export class BookService {
   private readonly logger = new Logger(BookService.name);
-  private readonly appDataPath: string;
   private embeddingRun: Promise<void> | null = null;
   private metadataUpdateFailpoint: MetadataUpdateFailpoint | null = null;
   private readonly activeExportCounts = new Map<number, number>();
@@ -371,7 +370,6 @@ export class BookService {
     private readonly metadataService: MetadataService,
     private readonly scoreService: MetadataScoreService,
     private readonly pipeline: MetadataFetchPipeline,
-    private readonly config: ConfigService,
     private readonly appSettings: AppSettingsService,
     private readonly userBookStatusService: UserBookStatusService,
     private readonly userBookNoteService: UserBookNoteService,
@@ -401,9 +399,7 @@ export class BookService {
     @Optional() private readonly bookAlias?: BookAliasService,
     @Optional() private readonly linkMembers?: BookLinkMembersRepository,
     @Optional() private readonly bookChanges?: BookChangesService,
-  ) {
-    this.appDataPath = this.config.get<string>('storage.appDataPath')!;
-  }
+  ) {}
 
   private isSuperuser(user: RequestUser): boolean {
     return user.isSuperuser;
@@ -2133,7 +2129,7 @@ export class BookService {
         }
       }
       for (const [id, paths] of writableFiles) writes.use(await this.paths.beginFileWrites(paths, [id]));
-      const removeTarget = (path: string) => this.removeDeletionTarget(path, 'bookFile', event, user, startedAt);
+      const removeTarget = (path: string) => this.removeDeletionTarget(path, event, user, startedAt);
       const paths = [...new Set([...writableFiles.values()].flat())];
       // Defer watcher reconciliation until the records reflect the intentional removal.
       await this.selfWriteRegistry.track(paths, async () => {
@@ -2147,11 +2143,8 @@ export class BookService {
         await this.bookRepo.deleteByIdsAndInvalidateScanState(deletedBookIds);
         this.readingAttemptEvents?.notifyChanged(null);
       });
-      // Cover cleanup cannot resurrect a book and must not turn a committed deletion into a
-      // failure. Leave covers alone until the database transaction has succeeded.
-      const failedDeletes = await this.removeCoverCacheDirs(deletedBookIds, event, user, startedAt);
       this.logger.log(
-        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${rows.length} deletedFiles=${paths.length} failedDeletes=${failedDeletes} - delete books completed`,
+        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${rows.length} deletedFiles=${paths.length} - delete books completed`,
       );
       return {
         total: rows.length,
@@ -2171,7 +2164,7 @@ export class BookService {
   /**
    * Removes the records of books a scan marked missing and leaves the library alone. A missing book
    * can still own files that exist, such as a cover or OPF beside the vanished content, or content a
-   * remounted share brought back, so nothing on disk is deleted except BookOrbit's own cover cache.
+   * remounted share brought back, so nothing on disk is deleted.
    * A book that is no longer missing by the time the delete runs is kept.
    */
   async deleteMissingBookRecords(bookIds: number[], user: RequestUser): Promise<BookDeletionAuditMeta> {
@@ -2190,7 +2183,6 @@ export class BookService {
       const auditRows = await this.bookRepo.findDeletionAuditBooksByIds(candidateIds.slice(0, MAX_DELETION_AUDIT_BOOKS));
       const deletedBookIds = await this.bookRepo.deleteByIdsAndInvalidateScanState(candidateIds, { onlyMissing: true });
       if (deletedBookIds.length > 0) this.readingAttemptEvents?.notifyChanged(null);
-      const failedDeletes = await this.removeCoverCacheDirs(deletedBookIds, event, user, startedAt);
 
       const auditRowsById = new Map(auditRows.map((row) => [row.id, row]));
       const auditBooks = deletedBookIds.flatMap((bookId) => {
@@ -2198,7 +2190,7 @@ export class BookService {
         return row ? [row] : [];
       });
       this.logger.log(
-        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${deletedBookIds.length} keptBooks=${candidateIds.length - deletedBookIds.length} failedDeletes=${failedDeletes} - missing book record deletion completed`,
+        `[${event}] [end] count=${bookIds.length} durationMs=${Date.now() - startedAt} deletedBooks=${deletedBookIds.length} keptBooks=${candidateIds.length - deletedBookIds.length} - missing book record deletion completed`,
       );
       return {
         total: deletedBookIds.length,
@@ -2215,29 +2207,15 @@ export class BookService {
     }
   }
 
-  /** Returns how many cover cache folders could not be removed; a leftover folder never fails the deletion. */
-  private async removeCoverCacheDirs(bookIds: number[], event: string, user: RequestUser, startedAt: number): Promise<number> {
-    const results = await mapWithConcurrency(bookIds, BOOK_DELETION_CONCURRENCY, (bookId) =>
-      this.removeDeletionTarget(join(this.appDataPath, 'covers', String(bookId)), 'coverDir', event, user, startedAt),
-    );
-    return results.filter((removed) => !removed).length;
-  }
-
-  private async removeDeletionTarget(
-    path: string,
-    kind: 'bookFile' | 'coverDir',
-    event: string,
-    user: RequestUser,
-    startedAt: number,
-  ): Promise<boolean> {
+  private async removeDeletionTarget(path: string, event: string, user: RequestUser, startedAt: number): Promise<boolean> {
     try {
-      await rm(path, kind === 'coverDir' ? { recursive: true, force: true } : { force: true });
+      await rm(path, { force: true });
       return true;
     } catch (err) {
       const errorClass = err instanceof Error ? err.name : 'Error';
       const errorMessage = sanitizeLogValue(err instanceof Error ? err.message : String(err));
       this.logger.warn(
-        `[${event}] [fail] userId=${user.id} path="${sanitizeLogValue(path)}" kind=${kind} durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - delete books cleanup target failed`,
+        `[${event}] [fail] userId=${user.id} path="${sanitizeLogValue(path)}" kind=bookFile durationMs=${Date.now() - startedAt} errorClass=${errorClass} error="${errorMessage}" - delete books cleanup target failed`,
       );
       return false;
     }
@@ -3789,6 +3767,10 @@ export class BookService {
     options?: { isCancelled?: () => boolean; medium?: CoverMedium; onSkippedLocked?: (bookId: number) => void },
   ): Promise<{ processed: number; updated: number }> {
     const event = 'book.bulk_reextract_cover';
+    if (!BOOK_COVERS_ENABLED) {
+      await this.verifyLibraryAccessForBookIds(bookIds, user, 'editor');
+      throw new BadRequestException('Book covers are not supported by this catalog');
+    }
     const startedAt = Date.now();
     this.logger.log(`[${event}] [start] count=${bookIds.length} userId=${user.id} - bulk re-extract cover started`);
     try {
@@ -3855,6 +3837,7 @@ export class BookService {
     medium?: CoverMedium,
     replaceCustom = false,
   ): Promise<Exclude<BulkReExtractCoverItem, { status: 'skipped' }>> {
+    if (!BOOK_COVERS_ENABLED) throw new BadRequestException('Book covers are not supported by this catalog');
     const [files, coverLocked, audioCoverLocked] = await Promise.all([
       this.bookRepo.findCoverSourceFilesByBookIds([id]),
       this.bookMetadataLockService.getCoverLockedBookIds([id]),
@@ -3888,6 +3871,10 @@ export class BookService {
    * from a file with no art. Nothing is written in that case, so the check can follow the run.
    */
   async reExtractCover(id: number, user: RequestUser, medium?: CoverMedium, replaceCustom = false): Promise<{ processed: number; updated: number }> {
+    if (!BOOK_COVERS_ENABLED) {
+      await this.verifyBookAccess(id, user, 'editor');
+      throw new BadRequestException('Book covers are not supported by this catalog');
+    }
     if (!replaceCustom) {
       let skippedLocked = false;
       const result = await this.bulkReExtractCover([id], user, undefined, {
@@ -4023,20 +4010,18 @@ export class BookService {
     options?: { deferReadAloudSync?: boolean },
   ): Promise<BookDetailDto & BookDetailReadAloudSyncDeferral> {
     await this.verifyBookAccess(id, user);
-    const [result, personalRating, cawpile, personalNote, readStatus, comicMeta, collectionRows, readAloudSyncMode, coverContext, linked] =
-      await Promise.all([
-        this.bookRepo.findById(id),
-        this.bookRepo.findRatingByBookAndUser(id, user.id),
-        this.bookRepo.findCawpileByBookAndUser(id, user.id),
-        this.userBookNoteService.findOne(user.id, id),
-        this.userBookStatusService.findOne(user.id, id),
-        this.comicMetadataService.findByBookId(id),
-        this.bookRepo.findCollectionsByBookId(id, user.id),
-        this.bookRepo.findReadAloudSyncMode(user.id, id),
-        this.coverStore.contextFor(id),
-        this.findLinkedBooks(id, user),
-      ]);
-    if (!result || !coverContext) throw new NotFoundException(`Book ${id} not found`);
+    const [result, personalRating, cawpile, personalNote, readStatus, comicMeta, collectionRows, readAloudSyncMode, linked] = await Promise.all([
+      this.bookRepo.findById(id),
+      this.bookRepo.findRatingByBookAndUser(id, user.id),
+      this.bookRepo.findCawpileByBookAndUser(id, user.id),
+      this.userBookNoteService.findOne(user.id, id),
+      this.userBookStatusService.findOne(user.id, id),
+      this.comicMetadataService.findByBookId(id),
+      this.bookRepo.findCollectionsByBookId(id, user.id),
+      this.bookRepo.findReadAloudSyncMode(user.id, id),
+      this.findLinkedBooks(id, user),
+    ]);
+    if (!result) throw new NotFoundException(`Book ${id} not found`);
 
     const { book, authorRows, genreRows, tagRows, fileRows, narratorRows, seriesMembershipRows, communityRatingRows } = result;
     const meta = book.book_metadata;
@@ -4101,10 +4086,11 @@ export class BookService {
       personalNote: personalNote?.note ?? null,
       personalNoteUpdatedAt: personalNote ? new Date(personalNote.updatedAt) : null,
       communityRatings: this.mapCommunityRatingRows(communityRatingRows),
-      coverSource: (meta?.coverSource as 'extracted' | 'custom' | null) ?? null,
-      coverMedia: [...(coverContext.media.hasEbook ? (['ebook'] as const) : []), ...(coverContext.media.hasAudio ? (['audio'] as const) : [])],
-      covers: this.coverStore.slotDtos(coverContext),
-      ...this.coverStore.faceForContext(coverContext, (meta?.coverUpdatedAt ?? book.books.updatedAt ?? book.books.addedAt).toISOString()),
+      coverSource: null,
+      coverAspectRatio: '2/3',
+      coverMedia: [],
+      covers: { ebook: null, audio: null },
+      coverVersion: '',
       hardcoverEditionId: meta?.hardcoverEditionId ?? null,
       lockedFields: this.bookMetadataLockService.normalizeLockedFields(meta?.lockedFields),
       providerIds: {
@@ -4387,6 +4373,10 @@ export class BookService {
   }
 
   async embedAudioCover(bookId: number, user: RequestUser): Promise<AudioCoverEmbedResult> {
+    if (!BOOK_COVERS_ENABLED) {
+      await this.verifyBookAccess(bookId, user, 'editor');
+      throw new BadRequestException('Book covers are not supported by this catalog');
+    }
     await this.verifyBookAccess(bookId, user, 'editor');
     return (
       (await this.fileWriteService?.embedAudioCover(bookId, user.id)) ?? {

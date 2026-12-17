@@ -337,14 +337,15 @@ describe('VirtualBookGrid', () => {
       expect(wrapper.findAll('[data-testid="book-card"]')).toHaveLength(2)
     })
 
-    it("draws a placeholder slot in the grid's cover shape, like a card still loading its cover", () => {
+    it('shows text-shaped loading lines without reserving a jacket surface', () => {
       const wrapper = mount(VirtualBookGrid, {
         props: { books: [{ id: -1, placeholder: true as const }], coverSize: 120, gridGap: 12 },
         global: { provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('1/1') } },
       })
 
-      const surface = wrapper.get('[data-testid="book-cover-skeleton"] .book-cover-surface')
-      expect(surface.attributes('style')).toContain('aspect-ratio: 1 / 1')
+      const skeleton = wrapper.get('[data-testid="book-cover-skeleton"]')
+      expect(skeleton.find('.book-cover-surface').exists()).toBe(false)
+      expect(skeleton.findAll('.animate-pulse')).toHaveLength(2)
     })
 
     it('re-emits the scroller update event as a range event', async () => {

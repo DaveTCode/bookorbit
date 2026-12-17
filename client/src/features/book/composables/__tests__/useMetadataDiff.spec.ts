@@ -407,12 +407,22 @@ describe('useMetadataDiff', () => {
   it('takes every difference from the active result', () => {
     const diff = setup(google)
 
-    expect(diff.takeAllCount.value).toBe(diff.fields.value.filter((f) => f.hasDiff).length + 1)
+    expect(diff.takeAllCount.value).toBe(diff.fields.value.filter((f) => f.hasDiff).length)
     diff.takeAll()
 
     expect(diff.fields.value.every((f) => !f.hasDiff || f.isPicked)).toBe(true)
     expect(field(diff, 'title')?.pickedProvider).toBe('google')
-    expect(diff.buildPatch().coverUrl).toBe('http://google.com/cover.jpg')
+    expect(diff.buildPatch().coverUrl).toBeUndefined()
+  })
+
+  it('never offers or stages a provider cover while retaining its textual metadata', () => {
+    const diff = setup(google)
+    expect(diff.cover.value.active).toBeNull()
+    diff.pickCover(google)
+    expect(diff.buildPatch().coverUrl).toBeUndefined()
+    diff.takeAll()
+    expect(diff.buildPatch().coverUrl).toBeUndefined()
+    expect(diff.buildPatch().formPatch.title).toBe('Google Title')
   })
 
   it('fills only the fields that are empty on the book', () => {
@@ -465,22 +475,6 @@ describe('useMetadataDiff', () => {
     expect(diff.buildPatch().formPatch.title).toBeUndefined()
   })
 
-  it('proxies external cover URLs for display and preserves the raw cover URL in the patch', () => {
-    const externalCover = 'https://m.media-amazon.com/images/I/41ZaIFRkWyL.jpg'
-    const diff = setup({ ...google, coverUrl: externalCover })
-
-    expect(diff.cover.value.active?.url).toContain('/api/v1/books/cover/proxy?url=')
-    diff.pickCover(diff.cover.value.active!.candidate)
-
-    expect(diff.buildPatch().coverUrl).toBe(externalCover)
-  })
-
-  it('does not proxy same-origin cover URLs for display', () => {
-    const diff = setup({ ...google, coverUrl: '/api/v1/books/1/cover' })
-
-    expect(diff.cover.value.active?.url).toBe('/api/v1/books/1/cover')
-  })
-
   it('gives the cover the lock and slot it fills, and reads the current cover live', () => {
     const currentCover = ref('')
     const diff = setup(google, { currentCoverUrl: () => currentCover.value, lockedFields: ['audioCover'], coverMedium: 'audio' })
@@ -491,74 +485,5 @@ describe('useMetadataDiff', () => {
 
     currentCover.value = '/api/v1/books/1/cover?medium=audio'
     expect(diff.cover.value.currentUrl).toBe('/api/v1/books/1/cover?medium=audio')
-  })
-
-  describe('cover shape', () => {
-    const hardcover: MetadataCandidate = { provider: 'hardcover', providerId: 'h1', title: 'The Silver Chair', coverUrl: '/covers/hardcover.jpg' }
-    const square: MetadataCandidate = {
-      provider: 'audible',
-      providerId: 'a1',
-      title: 'The Silver Chair',
-      coverUrl: '/covers/audible.jpg',
-      coverShape: 'square',
-    }
-    const portrait: MetadataCandidate = {
-      provider: 'google',
-      providerId: 'g1',
-      title: 'The Silver Chair',
-      coverUrl: '/covers/google.jpg',
-      coverShape: 'portrait',
-    }
-    const strip: MetadataCandidate = {
-      provider: 'amazon',
-      providerId: 'am1',
-      title: 'The Silver Chair',
-      coverUrl: '/covers/strip.jpg',
-      coverShape: 'square',
-    }
-    // Keyed by id, as the real lookups go by URL: the active result arrives as a reactive proxy.
-    const measuredPortrait = (candidate: MetadataCandidate) => (candidate.providerId === 'h1' ? 'portrait' : (candidate.coverShape ?? 'unknown'))
-    const sizes = (candidate: MetadataCandidate) => (candidate.providerId === 'am1' ? { width: 575, height: 92 } : null)
-
-    function audioDiff(currentCover: string) {
-      return setup(hardcover, {
-        alternatives: [hardcover, strip, portrait, square],
-        currentCoverUrl: () => currentCover,
-        coverMedium: 'audio',
-        coverPriority: ['google', 'hardcover'],
-        coverShapeOf: measuredPortrait,
-        coverSizeOf: sizes,
-      })
-    }
-
-    it('names the fit of the offered cover and lists fitting art first, broken images last', () => {
-      const { cover } = audioDiff('/api/v1/books/1/cover?medium=audio')
-
-      expect(cover.value.active?.fit).toBe('mismatch')
-      expect(cover.value.choices.map((choice) => [choice.candidate.provider, choice.fit, choice.broken])).toEqual([
-        ['audible', 'match', false],
-        ['google', 'mismatch', false],
-        ['hardcover', 'mismatch', false],
-        ['amazon', 'match', true],
-      ])
-    })
-
-    it('keeps Use all from swapping a cover for art of the other shape, but the cover control still can', () => {
-      const diff = audioDiff('/api/v1/books/1/cover?medium=audio')
-
-      diff.takeAll()
-      expect(diff.buildPatch().coverUrl).toBeUndefined()
-      expect(diff.buildPatch().formPatch.title).toBe('The Silver Chair')
-
-      diff.pickCover(hardcover)
-      expect(diff.buildPatch().coverUrl).toBe('/covers/hardcover.jpg')
-    })
-
-    it('lets Use all fill an empty slot with art of the other shape', () => {
-      const diff = audioDiff('')
-
-      diff.takeAll()
-      expect(diff.buildPatch().coverUrl).toBe('/covers/hardcover.jpg')
-    })
   })
 })

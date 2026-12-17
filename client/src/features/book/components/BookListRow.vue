@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BookCard, BookFileRef } from '@bookorbit/types'
-import { getBookMediaProfile, getPrimaryBookFile, READER_OPENABLE_FORMATS } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, getBookMediaProfile, getPrimaryBookFile, READER_OPENABLE_FORMATS } from '@bookorbit/types'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverSurface from './BookCoverSurface.vue'
 import { computed, inject, ref, watch } from 'vue'
@@ -321,7 +321,7 @@ function handleRowAuxClick(event: MouseEvent) {
     @click="handleRowClick"
     @auxclick="handleRowAuxClick"
   >
-    <div :class="collapsedCoverContainerClass">
+    <div v-if="BOOK_COVERS_ENABLED && !textOnly" :class="collapsedCoverContainerClass">
       <template v-if="collapsedCoverIds.length > 0">
         <BookCoverSurface
           v-for="(bookId, i) in collapsedCoverIds"
@@ -420,7 +420,7 @@ function handleRowAuxClick(event: MouseEvent) {
 
     <!-- Cover -->
     <BookCoverSurface
-      v-if="!textOnly"
+      v-if="BOOK_COVERS_ENABLED && !textOnly"
       size="mini"
       class="book-cover-surface--spine-fitted w-16 rounded-xs shrink-0 overflow-hidden relative"
       :disable-spine="isAudiobook"

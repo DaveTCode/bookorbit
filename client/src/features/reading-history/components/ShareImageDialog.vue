@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, Copy, Download, Image, Loader2, X } from '@lucide/vue'
@@ -168,6 +169,7 @@ async function load() {
 }
 
 function loadImage(key: string, item: ReadingHistoryItem) {
+  if (!BOOK_COVERS_ENABLED) return
   if (images.has(key) || item.bookId === null) return
   images.set(key, null)
   const image = new window.Image()

@@ -2,7 +2,7 @@
 import { BookOpen, Play } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
-import { isComicFormat } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, isComicFormat } from '@bookorbit/types'
 
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
@@ -90,6 +90,7 @@ function continueReading(bookId: number, fileId: number | null, fileFormat: stri
         >
           <!-- Cover thumbnail -->
           <BookCoverSurface
+            v-if="BOOK_COVERS_ENABLED"
             size="mini"
             class="book-cover-surface--spine-fitted h-14 w-9 shrink-0 overflow-hidden rounded-xs"
             :is-comic="isComic(book.fileFormat)"

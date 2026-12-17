@@ -127,8 +127,7 @@ describe('FilesHeroBar stacking', () => {
     vi.unstubAllGlobals()
   })
 
-  // Cover 44, three stats at 100, the divider (1px + 1rem), three actions at 90, and a 12rem title.
-  const SINGLE_ROW_NEED = 44 + 300 + 17 + 270 + 192
+  const SINGLE_ROW_NEED = 300 + 17 + 270 + 192
 
   it('stacks when one row would squeeze the title below its minimum', async () => {
     vi.stubGlobal('ResizeObserver', ImmediateResizeObserver)
@@ -165,7 +164,10 @@ describe('FilesHeroBar stacking', () => {
     const firstStatRect = firstStat.getBoundingClientRect()
     firstStat.style.paddingInlineStart = '0px'
     totalStat.style.paddingInlineStart = '16px'
-    vi.spyOn(firstStat, 'getBoundingClientRect').mockReturnValue({ ...firstStatRect, width: firstStatRect.width - 16 })
+    Object.defineProperty(firstStat, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ ...firstStatRect, width: firstStatRect.width - 16 }),
+    })
 
     await bar.setProps({ fileCount: 3 })
     await flushPromises()

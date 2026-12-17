@@ -1,13 +1,12 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import type { BookMetadataFetchReason } from '@bookorbit/types';
-import { MetadataProviderKey, NotificationType, Permission, parseSeriesIndex } from '@bookorbit/types';
+import { getCoverMedia, MetadataProviderKey, NotificationType, Permission, parseSeriesIndex } from '@bookorbit/types';
 import { NotificationService } from '../notification/notification.service';
 import { chapterProvenance, normalizeAudiobookChapters } from '../../common/utils/audiobook-chapters.utils';
 import { coverFetchInputs, resolveIsAudiobook, resolveSearchMediaKind, type CoverFetchState } from '../../common/utils/book-media.utils';
 import { IdlePoll } from '../../common/utils/idle-poll';
 import { AudiobookChaptersService } from '../audiobook-chapters/audiobook-chapters.service';
 import { JobChangesService } from '../jobs/job-changes.service';
-import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { isPublishedYear, normalizePublishedDate, publishedYearFromDateKey } from '../../common/utils/published-date.utils';
 import { BookReadService } from '../book/book-read.service';
@@ -77,7 +76,6 @@ export class BookMetadataFetchOrchestratorService implements OnApplicationBootst
     private readonly session: BookMetadataFetchSessionService,
     private readonly throttleTracker: ProviderThrottleTracker,
     private readonly notificationService: NotificationService,
-    private readonly coverStore: BookCoverStore,
     @Optional() private readonly gateway?: BookMetadataFetchGateway,
     @Optional() private readonly audiobookChapters?: AudiobookChaptersService,
     @Optional() private readonly providerIdStore?: ProviderIdStore,
@@ -283,11 +281,11 @@ export class BookMetadataFetchOrchestratorService implements OnApplicationBootst
         return NO_OUTBOUND;
       }
 
-      const coverState = await this.coverStore.fetchState(bookId);
-      if (!coverState) {
-        await this.completeMissingBook(bookId, startedAt);
-        return NO_OUTBOUND;
-      }
+      const coverState: CoverFetchState = {
+        media: getCoverMedia(fileRows ?? []),
+        filled: { ebook: false, audio: false },
+        locked: [],
+      };
       const preserveExisting = reason === 'event_import';
       if (preserveExisting) {
         const config = await this.configService.getEffectiveConfig(libraryId);

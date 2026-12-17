@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { Newspaper } from '@lucide/vue'
 import type { IssueDateRow } from '@bookorbit/types'
@@ -25,6 +26,8 @@ function handleError() {
 </script>
 
 <template>
-  <img v-if="src" :src="src" alt="" loading="lazy" decoding="async" class="shrink-0 object-cover" @error="handleError" />
-  <span v-else aria-hidden="true" class="grid shrink-0 place-items-center bg-surface-4 text-muted-foreground"><Newspaper :size="13" /></span>
+  <img v-if="BOOK_COVERS_ENABLED && src" :src="src" alt="" loading="lazy" decoding="async" class="shrink-0 object-cover" @error="handleError" />
+  <span v-else-if="BOOK_COVERS_ENABLED" aria-hidden="true" class="grid shrink-0 place-items-center bg-surface-4 text-muted-foreground"
+    ><Newspaper :size="13"
+  /></span>
 </template>

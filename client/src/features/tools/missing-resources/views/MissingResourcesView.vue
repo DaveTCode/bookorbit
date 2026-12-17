@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { AlertCircle, Loader2, PackageCheck, ScanSearch, Trash2 } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
-import type { MissingResourceCategory } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type MissingResourceCategory } from '@bookorbit/types'
 
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { Button } from '@/components/ui/button'
@@ -22,8 +22,8 @@ const confirmOpen = ref(false)
 const canUseTool = computed(() => hasPermission('library_delete_books'))
 const canCleanCategory = computed<Record<MissingResourceCategory, boolean>>(() => ({
   missing_books: canUseTool.value,
-  broken_covers: canUseTool.value && hasPermission('library_edit_metadata'),
-  orphaned_cover_dirs: canUseTool.value && hasPermission('manage_libraries'),
+  broken_covers: BOOK_COVERS_ENABLED && canUseTool.value && hasPermission('library_edit_metadata'),
+  orphaned_cover_dirs: BOOK_COVERS_ENABLED && canUseTool.value && hasPermission('manage_libraries'),
 }))
 const visibleCategories = computed<MissingResourceCategory[]>(() =>
   (['missing_books', 'broken_covers', 'orphaned_cover_dirs'] as const).filter((category) => canCleanCategory.value[category]),
@@ -96,7 +96,7 @@ function handleNextPage(): void {
   </div>
 
   <div v-else class="flex h-full min-h-0 w-full flex-col gap-4 overflow-y-auto pr-1">
-    <MissingResourceSweepPanel :sweep="resources.sweep.value" :sweeping="resources.sweeping.value" @run="handleRunSweep" />
+    <MissingResourceSweepPanel v-if="BOOK_COVERS_ENABLED" :sweep="resources.sweep.value" :sweeping="resources.sweeping.value" @run="handleRunSweep" />
 
     <div
       v-if="resources.error.value"

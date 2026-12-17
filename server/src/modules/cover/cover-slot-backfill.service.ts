@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import type { ConfigType } from '@nestjs/config';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -43,6 +44,7 @@ export class CoverSlotBackfillService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    if (!BOOK_COVERS_ENABLED) return;
     if (this.config.backfillMode === 'skip') return;
     if (this.config.backfillMode === 'sync') {
       await this.run();
@@ -54,6 +56,7 @@ export class CoverSlotBackfillService implements OnApplicationBootstrap {
 
   async run(): Promise<BackfillTotals> {
     const totals: BackfillTotals = { processed: 0, converted: 0, filled: 0, failed: 0, repaired: 0 };
+    if (!BOOK_COVERS_ENABLED) return totals;
     const marker = this.parseMarker(await this.appSettings.getValue(SETTING_KEY));
     if (marker?.stage === 'complete') return totals;
 

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import { SQL, and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -666,6 +667,7 @@ export class SeriesRepository {
   }
 
   private async fetchCoverBookIds(seriesIds: number[], libraryIds: number[], contentFilters?: ContentFilterRules): Promise<Map<number, number[]>> {
+    if (!BOOK_COVERS_ENABLED) return new Map();
     if (seriesIds.length === 0) return new Map();
 
     const filterClauses = contentFilters ? buildContentFilterClauses(contentFilters, this.db) : [];

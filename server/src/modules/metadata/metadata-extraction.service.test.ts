@@ -147,7 +147,7 @@ describe('MetadataExtractionService', () => {
     await expect(service.extract(`/books/book.${format}`, format)).resolves.toBe(extracted);
 
     expect(service.supports(format)).toBe(true);
-    expect(extractor).toHaveBeenCalledWith(`/books/book.${format}`);
+    expect(extractor).toHaveBeenCalledWith(`/books/book.${format}`, { cover: false });
   });
 
   it('returns null for unsupported formats without invoking an extractor', async () => {
@@ -160,8 +160,9 @@ describe('MetadataExtractionService', () => {
     expect(mocks.audio).not.toHaveBeenCalled();
   });
 
-  it('extracts DjVu page count and first-page cover with a filename title fallback', async () => {
-    const service = new MetadataExtractionService({ extractMetadata: mocks.djvu, extractCover: mocks.djvuCover } as never);
+  it('extracts DjVu page count without rendering its first page', async () => {
+    const readPageCount = vi.fn().mockResolvedValue(57);
+    const service = new MetadataExtractionService({ extractMetadata: mocks.djvu, extractCover: mocks.djvuCover, readPageCount } as never);
     const cover = Buffer.from('djvu-cover');
     mocks.djvu.mockResolvedValue({ pageCount: 57, cover });
     await expect(service.extract('/books/DjVuLibre_Book_(2007).djvu', 'djvu')).resolves.toEqual({
@@ -170,26 +171,28 @@ describe('MetadataExtractionService', () => {
       authors: [],
       genres: [],
       pageCount: 57,
-      cover,
+      cover: null,
     });
     expect(service.supports('djvu')).toBe(true);
-    expect(mocks.djvu).toHaveBeenCalledWith('/books/DjVuLibre_Book_(2007).djvu');
+    expect(readPageCount).toHaveBeenCalledWith('/books/DjVuLibre_Book_(2007).djvu');
+    expect(mocks.djvu).not.toHaveBeenCalled();
     mocks.djvuCover.mockResolvedValue(cover);
-    await expect(service.extractEmbeddedCover('/books/book.djvu', 'DJVU')).resolves.toEqual(cover);
+    await expect(service.extractEmbeddedCover('/books/book.djvu', 'DJVU')).resolves.toBeNull();
+    expect(mocks.djvuCover).not.toHaveBeenCalled();
   });
 
-  it("reads an EPUB's audio medium from its declared audiobook cover, not its book cover", async () => {
+  it('does not read either embedded cover medium', async () => {
     const service = new MetadataExtractionService({} as never);
     const book = Buffer.from('book');
     const audio = Buffer.from('audio');
     mocks.cover.mockResolvedValue(book);
     mocks.epubAudioCover.mockResolvedValue(audio);
 
-    await expect(service.extractEmbeddedCover('/books/a.epub', 'epub', 'audio')).resolves.toEqual(audio);
-    await expect(service.extractEmbeddedCover('/books/a.epub', 'epub', 'ebook')).resolves.toEqual(book);
-    await expect(service.extractEmbeddedCover('/books/a.epub', 'epub')).resolves.toEqual(book);
-    expect(mocks.cover).toHaveBeenCalledTimes(2);
-    expect(mocks.epubAudioCover).toHaveBeenCalledTimes(1);
+    await expect(service.extractEmbeddedCover('/books/a.epub', 'epub', 'audio')).resolves.toBeNull();
+    await expect(service.extractEmbeddedCover('/books/a.epub', 'epub', 'ebook')).resolves.toBeNull();
+    await expect(service.extractEmbeddedCover('/books/a.epub', 'epub')).resolves.toBeNull();
+    expect(mocks.cover).not.toHaveBeenCalled();
+    expect(mocks.epubAudioCover).not.toHaveBeenCalled();
   });
 
   it('reads DjVu details for the file view without rendering a cover', async () => {
@@ -205,8 +208,8 @@ describe('MetadataExtractionService', () => {
   });
 
   it('propagates bounded DjVu decoder failures to the import failure handler', async () => {
-    const service = new MetadataExtractionService({ extractMetadata: mocks.djvu, extractCover: mocks.djvuCover } as never);
-    mocks.djvu.mockRejectedValue(new Error('Decoder unavailable'));
+    const readPageCount = vi.fn().mockRejectedValue(new Error('Decoder unavailable'));
+    const service = new MetadataExtractionService({ readPageCount } as never);
     await expect(service.extract('/books/book.djvu', 'djvu')).rejects.toThrow('Decoder unavailable');
   });
 
@@ -219,29 +222,29 @@ describe('MetadataExtractionService', () => {
     await expect(service.extract('/books/bad.pdf', 'pdf')).rejects.toThrow('pdf failed');
   });
 
-  it('uses the shared cover fallback only when canonical metadata is unavailable', async () => {
+  it('does not fall back to cover extraction when canonical metadata is unavailable', async () => {
     const service = new MetadataExtractionService({ extractMetadata: mocks.djvu, extractCover: mocks.djvuCover } as never);
     mocks.epub.mockResolvedValueOnce(null);
     mocks.cover.mockResolvedValueOnce(Buffer.from('fallback-cover'));
 
     await expect(service.extractWithCoverFallback('/books/cover-only.epub', 'epub')).resolves.toEqual({
       metadata: null,
-      cover: Buffer.from('fallback-cover'),
+      cover: null,
     });
-    expect(mocks.cover).toHaveBeenCalledWith('/books/cover-only.epub', 'epub');
+    expect(mocks.cover).not.toHaveBeenCalled();
 
     await expect(service.extractWithCoverFallback('/books/complete.epub', 'epub')).resolves.toEqual({
       metadata: extracted,
-      cover: extracted.cover,
+      cover: null,
     });
-    expect(mocks.cover).toHaveBeenCalledTimes(1);
+    expect(mocks.cover).not.toHaveBeenCalled();
   });
 
-  it('enables PDF cover extraction and sanitizes parser warnings', () => {
+  it('disables PDF cover extraction and sanitizes parser warnings', () => {
     const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     new MetadataExtractionService({ extractMetadata: mocks.djvu, extractCover: mocks.djvuCover } as never);
 
-    expect(mocks.pdfOptions?.extractCover).toBe(true);
+    expect(mocks.pdfOptions?.extractCover).toBe(false);
     mocks.pdfOptions?.onWarning?.({
       code: 'cover-extraction-failed',
       absolutePath: '/books/bad\npath.pdf',

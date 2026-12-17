@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { useI18n } from 'vue-i18n'
 import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } from 'reka-ui'
 
@@ -15,7 +16,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <HoverCardRoot :open-delay="250" :close-delay="100">
+  <HoverCardRoot v-if="BOOK_COVERS_ENABLED" :open-delay="250" :close-delay="100">
     <HoverCardTrigger as-child>
       <button
         type="button"

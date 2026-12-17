@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpRight, Check, FileText, Image, Minus, Paperclip, Tags, X } from '@lucide/vue'
@@ -62,7 +63,7 @@ watch(
     coverFailed.value = false
   },
 )
-const showCover = computed(() => Boolean(props.coverUrl) && !coverFailed.value)
+const showCover = computed(() => BOOK_COVERS_ENABLED && Boolean(props.coverUrl) && !coverFailed.value)
 
 function formatDuration(seconds: number): string {
   const hours = Math.floor(seconds / 3600)

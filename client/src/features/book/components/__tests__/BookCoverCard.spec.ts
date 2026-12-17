@@ -153,12 +153,6 @@ const presentBook: BookCard = {
   customMetadata: [],
 }
 
-const presentBookWithCover: BookCard = {
-  ...presentBook,
-  id: 3,
-  hasCover: true,
-}
-
 it('can show a fractional community score on an unrated book without enabling personal stars', async () => {
   cardOverlays.value = ['community-rating']
   const wrapper = mountCard({ ...presentBook, communityRating: 4.73 })
@@ -177,13 +171,6 @@ describe('BookCoverCard — missing state', () => {
     expect(ringOverlay.classes()).toContain('ring-inset')
   })
 
-  it('does not apply hover-scale to the cover container', () => {
-    const wrapper = mountCard(missingBook)
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    const classes = coverDiv.classes().join(' ')
-    expect(classes).not.toContain('group-hover:[transform:var(--cover-hover-transform)]')
-  })
-
   it('renders the amber missing badge with TriangleAlert icon', () => {
     const wrapper = mountCard(missingBook)
     const badge = wrapper.find('[class*="bg-amber-600"]')
@@ -195,22 +182,6 @@ describe('BookCoverCard — missing state', () => {
     const wrapper = mountCard(missingBook)
     const root = wrapper.find('div')
     expect(root.classes()).toContain('cursor-pointer')
-  })
-})
-
-describe('BookCoverCard — cover aspect override', () => {
-  it('uses the book library ratio over an unrelated injected view ratio', () => {
-    const wrapper = mountCard({ ...presentBookWithCover, coverAspectRatio: '1/1' }, '2/3')
-    const style = wrapper.find('[style*="aspect-ratio"]').attributes('style') ?? ''
-
-    expect(style.includes('aspect-ratio: 1 / 1') || style.includes('aspect-ratio: 1/1')).toBe(true)
-  })
-
-  it('uses explicit coverAspectRatio prop over injected ratio', () => {
-    const wrapper = mountCard(presentBookWithCover, '2/3', '1/1')
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    const style = coverDiv.attributes('style') ?? ''
-    expect(style.includes('aspect-ratio: 1 / 1') || style.includes('aspect-ratio: 1/1')).toBe(true)
   })
 })
 
@@ -435,22 +406,9 @@ describe('BookCoverCard - present state', () => {
     expect(routerPushMock).not.toHaveBeenCalled()
   })
 
-  it('does not apply grayscale to the cover container', () => {
-    const wrapper = mountCard(presentBook)
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    expect(coverDiv.classes()).not.toContain('grayscale')
-  })
-
   it('does not render the missing badge', () => {
     const wrapper = mountCard(presentBook)
     expect(wrapper.find('[class*="bg-amber-600"]').exists()).toBe(false)
-  })
-
-  it('applies hover-scale to cover container when present', () => {
-    const wrapper = mountCard(presentBook)
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    const classes = coverDiv.classes().join(' ')
-    expect(classes).toContain('group-hover:[transform:var(--cover-hover-transform)]')
   })
 
   it('clamps fallback title to 2 lines for 2/3 covers and keeps author to one line', () => {
@@ -469,11 +427,12 @@ describe('BookCoverCard - present state', () => {
     expect(fallbackAuthor.exists()).toBe(false)
   })
 
-  it('keeps quick view and the actions menu in the dock beside the main action', () => {
-    const dock = mountCard(presentBook).get('[data-testid="grid-card-dock"]')
+  it('keeps reading, quick view, and the text card actions menu accessible', () => {
+    const wrapper = mountCard(presentBook)
+    const dock = wrapper.get('[data-testid="grid-card-dock"]')
     expect(dock.find('[data-testid="grid-card-primary-action"]').exists()).toBe(true)
     expect(dock.find('[data-testid="grid-card-quick-view"]').exists()).toBe(true)
-    expect(dock.find('[data-testid="grid-card-dock-menu"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="More actions for Available Book"]').exists()).toBe(true)
   })
 
   it('does not end the menu on a separator when nothing follows the status and organize entries', () => {
@@ -553,75 +512,6 @@ describe('BookCoverCard - story guide mark', () => {
       global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
     })
     expect(wrapper.find('[data-testid="card-story-guide"]').exists()).toBe(false)
-  })
-})
-
-describe('BookCoverCard — cover style preferences', () => {
-  it('applies the reusable cover surface class to the main cover container', () => {
-    const wrapper = mountCard(presentBook)
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    expect(coverDiv.classes()).toContain('book-cover-surface')
-  })
-
-  it('applies the selected spine overlay mode to the cover surface', async () => {
-    const wrapper = mountCard(presentBook)
-    bookSpineOverlay.value = 'strong'
-    await nextTick()
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    expect(coverDiv.attributes('data-cover-spine')).toBe('strong')
-  })
-
-  it('applies the selected shadow strength mode to the cover surface', async () => {
-    const wrapper = mountCard(presentBook)
-    bookShadowStrength.value = 'strong'
-    await nextTick()
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    expect(coverDiv.attributes('data-cover-shadow')).toBe('strong')
-  })
-
-  it('forces spine overlay off for audiobooks even when global spine mode is enabled', async () => {
-    const wrapper = mountCard({
-      ...presentBook,
-      files: [{ id: 12, format: 'm4b', role: 'primary', sizeBytes: null }],
-    })
-    bookSpineOverlay.value = 'strong'
-    await nextTick()
-
-    const coverDiv = wrapper.find('[style*="aspect-ratio"]')
-    expect(coverDiv.attributes('data-cover-spine')).toBe('off')
-  })
-
-  it('keeps ebook spine behavior when a secondary audiobook format is available', async () => {
-    const wrapper = mountCard({
-      ...presentBook,
-      files: [
-        { id: 10, format: 'epub', role: 'primary', sizeBytes: null },
-        { id: 12, format: 'm4b', role: 'content', sizeBytes: null },
-      ],
-    })
-    bookSpineOverlay.value = 'strong'
-    await nextTick()
-
-    expect(wrapper.find('[style*="aspect-ratio"]').attributes('data-cover-spine')).toBe('strong')
-  })
-})
-
-describe('BookCoverCard — placeholder state', () => {
-  it('shows BookCoverPlaceholder when hasCover is false', () => {
-    const wrapper = mountCard(presentBook)
-    expect(wrapper.findComponent({ name: 'BookCoverPlaceholder' }).exists()).toBe(true)
-  })
-
-  it('does not render cover img when hasCover is false', () => {
-    const wrapper = mountCard(presentBook)
-    const imgs = wrapper.findAll('img')
-    expect(imgs).toHaveLength(0)
-  })
-
-  it('renders cover img when hasCover is true', () => {
-    const wrapper = mountCard(presentBookWithCover)
-    const imgs = wrapper.findAll('img')
-    expect(imgs.length).toBeGreaterThan(0)
   })
 })
 
@@ -714,19 +604,19 @@ describe('BookCoverCard — grid card labels', () => {
     })
   }
 
-  it('does not render label area when cardInfoMode is hover-overlay', () => {
+  it('keeps the title visible even when the old cover setting requests hover-only labels', () => {
     gridCardPrimaryLabel.value = 'book-title'
     cardInfoMode.value = 'hover-overlay'
     const wrapper = mountCard(bookWithMeta)
-    expect(wrapper.find('[data-testid="grid-card-label"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="grid-card-label"]').text()).toContain('Dune')
   })
 
-  it('does not render label text elements when both fields are hidden in below-cover mode', () => {
+  it('falls back to title and author when both old cover labels are hidden', () => {
     gridCardPrimaryLabel.value = 'hidden'
     gridCardSecondaryLabel.value = 'hidden'
     const wrapper = mountWithLabel()
-    expect(wrapper.find('[data-testid="grid-card-label-primary"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="grid-card-label-secondary"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="grid-card-label-primary"]').text()).toBe('Dune')
+    expect(wrapper.get('[data-testid="grid-card-label-secondary"]').text()).toBe('Frank Herbert')
   })
 
   it('renders primary label with book title', () => {

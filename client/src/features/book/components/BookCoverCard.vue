@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } from '@bookorbit/types'
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS, READ_STATUSES } from '@bookorbit/types'
 import BookCardFormatBadges from './BookCardFormatBadges.vue'
@@ -351,11 +352,11 @@ function handleLabelClick(field: GridCardLabelField, event: MouseEvent) {
 }
 
 function handlePrimaryLabelClick(event: MouseEvent) {
-  handleLabelClick(gridCardPrimaryLabel.value, event)
+  handleLabelClick(primaryLabelField.value, event)
 }
 
 function handleSecondaryLabelClick(event: MouseEvent) {
-  handleLabelClick(gridCardSecondaryLabel.value, event)
+  handleLabelClick(secondaryLabelField.value, event)
 }
 
 function revealTouchOverlay() {
@@ -486,7 +487,7 @@ function releaseDockMenu() {
   dockMenuOpen.value = false
 }
 
-const showBelowCoverLabelArea = computed(() => props.showLabel && cardInfoMode.value === 'below-cover')
+const showBelowCoverLabelArea = computed(() => !BOOK_COVERS_ENABLED || (props.showLabel && cardInfoMode.value === 'below-cover'))
 
 const { downloadFile, exportBooks } = useBookDownload()
 
@@ -586,8 +587,14 @@ function resolveBookLabel(field: GridCardLabelField): string | null {
   return null
 }
 
-const primaryLabelText = computed(() => resolveBookLabel(gridCardPrimaryLabel.value))
-const secondaryLabelText = computed(() => resolveBookLabel(gridCardSecondaryLabel.value))
+const primaryLabelField = computed(() =>
+  !BOOK_COVERS_ENABLED && gridCardPrimaryLabel.value === 'hidden' ? 'book-title' : gridCardPrimaryLabel.value,
+)
+const secondaryLabelField = computed(() =>
+  !BOOK_COVERS_ENABLED && gridCardSecondaryLabel.value === 'hidden' ? 'author' : gridCardSecondaryLabel.value,
+)
+const primaryLabelText = computed(() => resolveBookLabel(primaryLabelField.value))
+const secondaryLabelText = computed(() => resolveBookLabel(secondaryLabelField.value))
 
 function resolveLabelLocation(field: GridCardLabelField): RouteLocationRaw | null {
   if (field === 'book-title') return detailsLocation.value
@@ -595,15 +602,19 @@ function resolveLabelLocation(field: GridCardLabelField): RouteLocationRaw | nul
   return null
 }
 
-const primaryLabelLocation = computed(() => (props.selectionMode ? null : resolveLabelLocation(gridCardPrimaryLabel.value)))
-const secondaryLabelLocation = computed(() => (props.selectionMode ? null : resolveLabelLocation(gridCardSecondaryLabel.value)))
+const primaryLabelLocation = computed(() => (props.selectionMode ? null : resolveLabelLocation(primaryLabelField.value)))
+const secondaryLabelLocation = computed(() => (props.selectionMode ? null : resolveLabelLocation(secondaryLabelField.value)))
 </script>
 
 <template>
   <div
     ref="root"
     class="flex flex-col @container touch-manipulation cursor-pointer"
-    :class="selectionMode ? 'select-none' : ''"
+    :class="[
+      selectionMode ? 'select-none' : '',
+      !BOOK_COVERS_ENABLED ? 'rounded-lg border border-border bg-card p-3' : '',
+      !BOOK_COVERS_ENABLED && selected ? 'ring-2 ring-primary' : '',
+    ]"
     @click="handleCardClick"
     @auxclick="handleCardAuxClick"
     @contextmenu="handleContextMenu"
@@ -626,7 +637,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
         :interactive="!isMissing && !selectionMode"
         :disable-spine="isAudiobook"
         :is-comic="isComic"
-        :style="{ aspectRatio: effectiveCoverAspectRatio }"
+        :style="BOOK_COVERS_ENABLED ? { aspectRatio: effectiveCoverAspectRatio } : { minHeight: '6rem' }"
       >
         <!-- Missing border overlay: mirror selected overlay pattern so border is never clipped/hidden -->
         <div v-if="isMissing" class="absolute inset-0 z-30 pointer-events-none rounded-sm ring-2 ring-inset ring-amber-500" />
@@ -755,7 +766,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           />
 
           <button
-            v-if="selectionMode"
+            v-if="BOOK_COVERS_ENABLED && selectionMode"
             type="button"
             :aria-label="t('book.card.selectBook', { title: book.title ?? t('book.untitled') })"
             :aria-pressed="selected === true"
@@ -927,7 +938,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                         <RefreshCw v-else class="size-4 mr-2" />
                         {{ t('book.actions.refreshMetadata') }}
                       </DropdownMenuItem>
-                      <DropdownMenuItem :disabled="reExtractingCover" @click="reExtractCover">
+                      <DropdownMenuItem v-if="BOOK_COVERS_ENABLED" :disabled="reExtractingCover" @click="reExtractCover">
                         <Loader2 v-if="reExtractingCover" class="size-4 mr-2 animate-spin" />
                         <Image v-else class="size-4 mr-2" />
                         {{ t('book.actions.regenerateCover') }}
@@ -957,6 +968,16 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
     <!-- Below-cover label row (below-cover mode only) -->
     <div v-if="showBelowCoverLabelArea" class="grid-card-label" data-testid="grid-card-label">
       <div class="grid-card-label__primary-row">
+        <button
+          v-if="!BOOK_COVERS_ENABLED && selectionMode"
+          type="button"
+          :aria-label="t('book.card.selectBook', { title: book.title ?? t('book.untitled') })"
+          :aria-pressed="selected === true"
+          class="flex size-6 shrink-0 items-center justify-center rounded border border-border focus-visible:ring-2 focus-visible:ring-ring"
+          @click.stop="handleSelectBook"
+        >
+          <Check v-if="selected" class="size-4 text-primary" />
+        </button>
         <BookCardLabel
           v-if="primaryLabelText"
           :text="primaryLabelText"
@@ -966,7 +987,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
           @activate="handlePrimaryLabelClick"
         />
         <div v-else class="flex-1" />
-        <DropdownMenu>
+        <DropdownMenu v-if="!selectionMode">
           <DropdownMenuTrigger as-child>
             <button
               class="shrink-0 p-0.5 rounded-xs text-muted-foreground hover:text-foreground transition-colors"
@@ -1086,7 +1107,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                   <RefreshCw v-else class="size-4 mr-2" />
                   {{ t('book.actions.refreshMetadata') }}
                 </DropdownMenuItem>
-                <DropdownMenuItem :disabled="reExtractingCover" @click="reExtractCover">
+                <DropdownMenuItem v-if="BOOK_COVERS_ENABLED" :disabled="reExtractingCover" @click="reExtractCover">
                   <Loader2 v-if="reExtractingCover" class="size-4 mr-2 animate-spin" />
                   <Image v-else class="size-4 mr-2" />
                   {{ t('book.actions.regenerateCover') }}

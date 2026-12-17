@@ -1,5 +1,5 @@
 import { ReadingAttemptEventsService } from '../../user-book-status/reading-attempt-events.service';
-import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
@@ -25,13 +25,6 @@ async function createSampleImageBytes(): Promise<Buffer> {
 function createRepoMock() {
   return {
     setRunMetric: vi.fn(() => Promise.resolve(undefined)),
-  };
-}
-
-function createCoverStoreMock() {
-  return {
-    chooseWriteMedium: vi.fn().mockResolvedValue('ebook'),
-    saveCustom: vi.fn().mockResolvedValue(true),
   };
 }
 
@@ -294,64 +287,37 @@ describe('SharedOverlaysImporter author import', () => {
 });
 
 describe('CoverImporter book cover import', () => {
-  it('reads the source cover and stores it as a legacy custom slot', async () => {
+  it('skips available and missing covers without modifying the source image', async () => {
     const sourceRoot = await mkdtemp(join(tmpdir(), 'migration-source-media-'));
     try {
       const sourceDir = join(sourceRoot, 'images', 'source-1');
       await mkdir(sourceDir, { recursive: true });
       const sourceCoverBytes = await createSampleImageBytes();
-      await writeFile(join(sourceDir, 'cover.jpg'), sourceCoverBytes);
+      const sourceCover = join(sourceDir, 'cover.jpg');
+      await writeFile(sourceCover, sourceCoverBytes);
 
       const repo = createRepoMock();
-      const coverStore = createCoverStoreMock();
-      const importer = new CoverImporter(repo as never, coverStore as never);
+      const importer = new CoverImporter(repo as never);
 
       const planned = {
         execution: {
-          matchedBooks: [{ sourceBookId: 'source-1', targetBookId: 901 }],
+          matchedBooks: [
+            { sourceBookId: 'source-1', targetBookId: 901 },
+            { sourceBookId: 'source-2', targetBookId: 902 },
+          ],
         },
       };
 
       await importer.import(52, planned as never, '/target-books', sourceRoot, async () => {});
 
-      expect(coverStore.chooseWriteMedium).toHaveBeenCalledWith(901, sourceCoverBytes);
-      expect(coverStore.saveCustom).toHaveBeenCalledWith(901, 'ebook', sourceCoverBytes, { origin: 'legacy' });
-      expect(repo.setRunMetric).toHaveBeenCalledWith(
-        52,
-        'book_covers',
-        'book_covers',
-        expect.objectContaining({ processed: 1, imported: 1, unresolved: 0, failed: 0 }),
-      );
-    } finally {
-      await rm(sourceRoot, { recursive: true, force: true });
-    }
-  });
-
-  it('counts a missing source cover as unresolved', async () => {
-    const sourceRoot = await mkdtemp(join(tmpdir(), 'migration-source-media-'));
-    try {
-      const sourceDir = join(sourceRoot, 'images', 'source-2');
-      await mkdir(sourceDir, { recursive: true });
-
-      const repo = createRepoMock();
-      const coverStore = createCoverStoreMock();
-      const importer = new CoverImporter(repo as never, coverStore as never);
-
-      const planned = {
-        execution: {
-          matchedBooks: [{ sourceBookId: 'source-2', targetBookId: 902 }],
-        },
-      };
-
-      await importer.import(53, planned as never, '/target-books', sourceRoot, async () => {});
-
-      expect(coverStore.saveCustom).not.toHaveBeenCalled();
-      expect(repo.setRunMetric).toHaveBeenCalledWith(
-        53,
-        'book_covers',
-        'book_covers',
-        expect.objectContaining({ processed: 1, imported: 0, unresolved: 1, failed: 0 }),
-      );
+      expect(await readFile(sourceCover)).toEqual(sourceCoverBytes);
+      expect(repo.setRunMetric).toHaveBeenCalledWith(52, 'book_covers', 'book_covers', {
+        processed: 2,
+        skipped: 2,
+        imported: 0,
+        unresolved: 0,
+        failed: 0,
+      });
     } finally {
       await rm(sourceRoot, { recursive: true, force: true });
     }
@@ -359,8 +325,7 @@ describe('CoverImporter book cover import', () => {
 
   it('skips book cover stage when source media root is not configured', async () => {
     const repo = createRepoMock();
-    const coverStore = createCoverStoreMock();
-    const importer = new CoverImporter(repo as never, coverStore as never);
+    const importer = new CoverImporter(repo as never);
 
     const planned = {
       execution: {
@@ -370,13 +335,13 @@ describe('CoverImporter book cover import', () => {
 
     await importer.import(54, planned as never, '/tmp/books', null, async () => {});
 
-    expect(coverStore.saveCustom).not.toHaveBeenCalled();
-    expect(repo.setRunMetric).toHaveBeenCalledWith(
-      54,
-      'book_covers',
-      'book_covers',
-      expect.objectContaining({ processed: 1, skipped: 1, imported: 0 }),
-    );
+    expect(repo.setRunMetric).toHaveBeenCalledWith(54, 'book_covers', 'book_covers', {
+      processed: 1,
+      skipped: 1,
+      imported: 0,
+      unresolved: 0,
+      failed: 0,
+    });
   });
 });
 

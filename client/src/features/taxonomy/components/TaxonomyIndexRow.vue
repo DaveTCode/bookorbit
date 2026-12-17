@@ -5,8 +5,6 @@ import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import type { TaxonomySummary } from '@bookorbit/types'
 import { formatNumber, formatRelativeFromNow } from '@/i18n/formatters'
-import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
-import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import ActivateLink from '@/components/ActivateLink.vue'
 import TaxonomyHighlight from './TaxonomyHighlight.vue'
 
@@ -15,14 +13,6 @@ const props = defineProps<{ item: TaxonomySummary; to: RouteLocationRaw; query?:
 const emit = defineEmits<{ open: [id: number] }>()
 
 const { t } = useI18n()
-const { coverUrl } = useCoverVersions()
-
-/** A name whose books have no covers still shows one generated cover, so the column never sits empty. */
-const covers = computed<(number | null)[]>(() => (props.item.coverBookIds.length ? props.item.coverBookIds.slice(0, 3) : [null]))
-
-function slotCoverSrc(bookId: number | null): string | null {
-  return bookId === null ? null : coverUrl(bookId, 'thumbnail', props.item.coverVersionByBookId?.[bookId])
-}
 
 const readPercent = computed(() => (props.item.bookCount ? Math.round((props.item.readCount / props.item.bookCount) * 100) : 0))
 
@@ -50,27 +40,6 @@ function handleOpen() {
     @activate="handleOpen"
     @keydown.space.prevent="handleOpen"
   >
-    <div class="flex h-full min-w-0 items-center" aria-hidden="true">
-      <div
-        v-for="(bookId, i) in covers"
-        :key="bookId ?? 'none'"
-        class="relative h-(--cover-h) w-(--cover-w) shrink-0 overflow-hidden rounded-[2px] bg-surface-3 shadow-sm"
-        :class="i > 0 ? '-ms-[11px]' : ''"
-        :style="{ zIndex: 3 - i }"
-      >
-        <BookCoverArtwork
-          :src="slotCoverSrc(bookId)"
-          :has-cover="bookId !== null"
-          :title="item.name"
-          :seed="`${item.name}-${bookId ?? i}`"
-          alt=""
-          mode="fill-crop"
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
-    </div>
-
     <div class="min-w-0">
       <div class="truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground">
         <TaxonomyHighlight :name="item.name" :query="query" />
@@ -110,7 +79,7 @@ function handleOpen() {
   height: 54px;
   padding: 0 14px;
   min-width: 0;
-  grid-template-columns: [cv] 88px [nm] minmax(180px, 1fr) [bk] 76px [rd] 84px [lb] 96px [ad] 104px;
+  grid-template-columns: [nm] minmax(180px, 1fr) [bk] 76px [rd] 84px [lb] 96px [ad] 104px;
 }
 
 .taxonomy-index-row:hover .row-go,
@@ -120,7 +89,7 @@ function handleOpen() {
 
 @media (max-width: 1199px) {
   .taxonomy-index-row {
-    grid-template-columns: [cv] 76px [nm] minmax(140px, 1fr) [bk] 72px [rd] 80px [ad] 96px;
+    grid-template-columns: [nm] minmax(140px, 1fr) [bk] 72px [rd] 80px [ad] 96px;
   }
   .cell-lb {
     display: none;
@@ -129,8 +98,7 @@ function handleOpen() {
 
 @media (max-width: 849px) {
   .taxonomy-index-row {
-    /* Three covers at 24px, each overlapping the last by 11px, so names line up row to row. */
-    grid-template-columns: 50px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     height: auto;
     min-height: 58px;
     padding: 9px 12px;

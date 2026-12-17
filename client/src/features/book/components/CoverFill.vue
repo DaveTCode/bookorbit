@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 withDefaults(
   defineProps<{
     src: string
@@ -13,7 +14,7 @@ withDefaults(
 </script>
 
 <template>
-  <span class="relative isolate block h-full w-full overflow-hidden rounded-[inherit] bg-muted">
+  <span v-if="BOOK_COVERS_ENABLED" class="relative isolate block h-full w-full overflow-hidden rounded-[inherit] bg-muted">
     <img
       :src="src"
       alt=""

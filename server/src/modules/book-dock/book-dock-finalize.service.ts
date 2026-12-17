@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'path';
 import { isDeepStrictEqual } from 'util';
-import { access as fsAccess, lstat, readFile, stat, unlink } from 'fs/promises';
+import { access as fsAccess, lstat, stat, unlink } from 'fs/promises';
 import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { DatabaseError } from 'pg';
@@ -53,7 +53,7 @@ import {
   Permission,
   resolveUploadPath,
 } from '@bookorbit/types';
-import type { BookRequestImportFormats, CoverMedium } from '@bookorbit/types';
+import type { BookRequestImportFormats } from '@bookorbit/types';
 import type { FileRole } from '../scanner/lib/classify';
 import type { RequestUser } from '../../common/types/request-user';
 import { ProviderIdStore } from '../metadata-fetch/provider-ids/provider-id.store';
@@ -1917,8 +1917,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   }
 
   /**
-   * What a new format adds to a book that already exists: its own cover slot while that is empty,
-   * and the audio facts and identifiers the book does not have yet, unless they are locked. Nothing
+   * A new format fills missing audio facts and identifiers unless they are locked. Nothing
    * the book already says is overwritten - the title, authors and description were settled before
    * this file arrived, and an audiobook's tags routinely disagree with them ("Unabridged", the
    * narrator as author).
@@ -1926,22 +1925,13 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   private async applyJoinedMetadata(
     bookId: number,
     row: BookDockFileRow,
-    requestedCoverUrl: string | null,
-    lookedUpCoverUrl: string | null,
+    _requestedCoverUrl: string | null,
+    _lookedUpCoverUrl: string | null,
   ): Promise<void> {
+    void _lookedUpCoverUrl;
     const meta = normalizeFinalizeMetadata(row.selectedMetadata ?? row.embeddedMetadata);
     const audio = resolveAudioFinalizeFields(row.embeddedMetadata, row.selectedMetadata);
-    const medium = row.format && isAudioFormat(row.format) ? 'audio' : 'ebook';
-
-    // A cover picked in the Book Dock for this file is used as it is. Otherwise only an empty slot is
-    // filled: a cover the book already holds for this medium stays, a custom one resting dormant
-    // since the last copy of this format went away included. The requested art comes last.
-    const picked = meta.coverUrl
-      ? await this.metadataService.downloadAndSaveCover([{ url: meta.coverUrl }], bookId, medium, { userChosen: true })
-      : false;
-    if (!picked && (await this.metadataService.coverSlotIsEmpty(bookId, medium))) {
-      await this.applyUnpickedCover(bookId, row, medium, true, lookedUpCoverUrl, requestedCoverUrl);
-    }
+    const isAudio = row.format !== null && isAudioFormat(row.format);
 
     const [current] = await this.db
       .select({
@@ -1971,7 +1961,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
       if (value && !locked.has(field)) fillMissing[field] = sql`coalesce(${bookMetadata[field as keyof typeof identifiers]}, ${value})`;
     }
 
-    const audioPatch = medium === 'audio' ? buildAudioMetadataPatch(audio) : {};
+    const audioPatch = isAudio ? buildAudioMetadataPatch(audio) : {};
     const audioFill = {
       ...(audioPatch.durationSeconds !== undefined && current?.durationSeconds == null && !locked.has('durationSeconds')
         ? { durationSeconds: audioPatch.durationSeconds }
@@ -1988,7 +1978,7 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
         .where(eq(bookMetadata.bookId, bookId));
     }
 
-    if (medium === 'audio' && audio.narrators.length > 0 && !locked.has('narrators') && !(await this.hasNarrators(bookId))) {
+    if (isAudio && audio.narrators.length > 0 && !locked.has('narrators') && !(await this.hasNarrators(bookId))) {
       await this.metadataService.replaceNarrators(
         bookId,
         audio.narrators.map((name) => ({ name, sortName: null })),
@@ -2004,60 +1994,19 @@ export class BookDockFinalizeService implements OnModuleInit, OnApplicationBoots
   }
 
   /**
-   * One cover slot for a file nobody picked a cover for, filled the way a metadata refresh fills it.
-   * The file's own art goes in first. The cover the field rules chose in the metadata lookup then
-   * replaces it only if it fits the slot, so the rules decide between providers while a portrait
-   * jacket can never displace the square art an m4b carries. `fallbackUrl` is tried only while the
-   * slot is still empty.
-   */
-  private async applyUnpickedCover(
-    bookId: number,
-    row: BookDockFileRow,
-    medium: CoverMedium,
-    ownsStagedCover: boolean,
-    lookedUpCoverUrl: string | null,
-    fallbackUrl: string | null,
-  ): Promise<void> {
-    let staged = false;
-    if (ownsStagedCover && row.coverPath) {
-      try {
-        await this.metadataService.saveExtractedCoverBytes(bookId, await readFile(row.coverPath), medium);
-        staged = true;
-      } catch (err) {
-        this.logger.warn(`Failed to copy Book Dock cover to book ${bookId}: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-    const urls = [lookedUpCoverUrl, staged ? null : fallbackUrl].filter((url, index, all): url is string => !!url && all.indexOf(url) === index);
-    if (urls.length > 0)
-      await this.metadataService.downloadAndSaveCover(
-        urls.map((url) => ({ url })),
-        bookId,
-        medium,
-      );
-  }
-
-  /**
-   * `lookedUpCoverUrl`: see `applyUnpickedCover`. A cover picked in the Book Dock is used as it is.
-   * The staged cover was read from the unit's primary file, so it fills only that file's medium on
-   * the book that owns it (`ownsStagedCover`); the other books of a loose-file unit get their own
-   * art from reconcile. `volume` is the one the file was filed under: the book has to keep it, or its
-   * next rename would move it back out.
+   * Keep the volume the file was filed under so its next rename does not move it back out.
    */
   private async applyMetadata(
     bookId: number,
     row: BookDockFileRow,
-    ownsStagedCover = true,
-    lookedUpCoverUrl: string | null = null,
+    _ownsStagedCover = true,
+    _lookedUpCoverUrl: string | null = null,
     volume: IncomingSeriesVolume | null = null,
   ): Promise<void> {
+    void _ownsStagedCover;
+    void _lookedUpCoverUrl;
     const meta = normalizeFinalizeMetadata(row.selectedMetadata ?? row.embeddedMetadata);
     const audio = resolveAudioFinalizeFields(row.embeddedMetadata, row.selectedMetadata);
-
-    const medium = row.format && isAudioFormat(row.format) ? 'audio' : 'ebook';
-    const picked = meta.coverUrl
-      ? await this.metadataService.downloadAndSaveCover([{ url: meta.coverUrl }], bookId, medium, { userChosen: true })
-      : false;
-    if (!picked) await this.applyUnpickedCover(bookId, row, medium, ownsStagedCover, lookedUpCoverUrl, null);
 
     const scalarFields = {
       title: meta.title ?? null,

@@ -2,7 +2,7 @@
 import { computed, inject, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { getBookMediaProfile, type BookCard, type CoverAspectRatio } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, getBookMediaProfile, type BookCard, type CoverAspectRatio } from '@bookorbit/types'
 import { Library, Newspaper } from '@lucide/vue'
 import BookCoverArtwork from './BookCoverArtwork.vue'
 import BookCoverPlaceholder from './BookCoverPlaceholder.vue'
@@ -251,7 +251,36 @@ const secondaryLabelLocation = computed(() => (gridCardSecondaryLabel.value === 
     @auxclick="handleAuxClick"
   >
     <!-- Cover -->
-    <div class="group">
+    <div v-if="!BOOK_COVERS_ENABLED" class="rounded-lg border border-border bg-card p-3">
+      <ActivateLink
+        v-if="seriesLocation && !showLabels"
+        :to="seriesLocation"
+        class="text-sm font-medium hover:underline"
+        data-testid="grid-card-label-primary"
+        @activate="openSeriesDetails"
+      >
+        {{ seriesName }}
+      </ActivateLink>
+      <span v-else-if="!showLabels" class="text-sm font-medium">{{ seriesName }}</span>
+      <p v-if="authorLine && !showLabels" class="mt-1 truncate text-xs text-muted-foreground">{{ authorLine }}</p>
+      <p v-if="latestIssueName && !latestIssueLine" class="mt-1 truncate text-xs text-muted-foreground" data-testid="latest-issue-text">
+        {{ latestIssueName }}
+      </p>
+      <button
+        type="button"
+        class="mt-2 text-xs text-primary hover:underline disabled:text-muted-foreground"
+        :disabled="!seriesLocation"
+        :aria-label="seriesName"
+        data-testid="series-hover-action"
+        @click.stop="handleClick"
+      >
+        <span data-testid="series-count-badge">{{ collapsed.bookCount }}</span>
+      </button>
+      <div v-if="showProgressBar" class="mt-2 h-1 overflow-hidden rounded bg-muted" data-testid="series-progress-bar">
+        <div class="h-full bg-primary" :style="{ width: `${progressPercent}%` }" data-testid="series-progress-fill" />
+      </div>
+    </div>
+    <div v-else class="group">
       <BookCoverSurface
         class="relative w-full rounded-sm overflow-hidden transition-[box-shadow,transform] duration-150 will-change-transform group-hover:[transform:var(--cover-hover-transform)] motion-reduce:group-hover:[transform:none]"
         :class="isStack || showSingleCover ? 'book-cover-surface--spine-fitted' : ''"

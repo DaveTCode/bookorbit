@@ -124,10 +124,10 @@ describe('MagazineYearRow', () => {
     expect(wrapper.get('#panel-about').text()).not.toBe('')
   })
 
-  it('drops a cover that does not load, and stands in for none at all', async () => {
+  it('ignores retained covers without adding an empty jacket placeholder', () => {
     const wrapper = mountRow(year({ covers: [{ bookId: 1, coverVersion: null }] }))
-    await wrapper.get('.year-covers img').trigger('error')
-    expect(wrapper.find('.year-covers img').exists()).toBe(false)
-    expect(wrapper.find('.year-covers__none').exists()).toBe(true)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('.year-covers__none').exists()).toBe(false)
+    expect(wrapper.get('h3').text()).toBe('1929')
   })
 })

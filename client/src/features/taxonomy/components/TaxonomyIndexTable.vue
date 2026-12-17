@@ -64,7 +64,6 @@ function handleOpen(id: number) {
     :aria-label="kind === 'tag' ? t('taxonomy.index.tagsTitle') : t('taxonomy.index.genresTitle')"
   >
     <div class="index-head" role="row">
-      <span />
       <template v-for="column in columns" :key="column.key">
         <button
           v-if="column.field"
@@ -97,11 +96,6 @@ function handleOpen(id: number) {
 </template>
 
 <style scoped>
-.taxonomy-index {
-  --cover-h: 39px;
-  --cover-w: 26px;
-}
-
 .index-head {
   display: grid;
   align-items: center;
@@ -113,7 +107,7 @@ function handleOpen(id: number) {
   z-index: 30;
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
-  grid-template-columns: [cv] 88px [nm] minmax(180px, 1fr) [bk] 76px [rd] 84px [lb] 96px [ad] 104px;
+  grid-template-columns: [nm] minmax(180px, 1fr) [bk] 76px [rd] 84px [lb] 96px [ad] 104px;
 }
 
 .index-head-cell {
@@ -173,7 +167,7 @@ button.index-head-cell:hover .index-head-arrow {
 
 @media (max-width: 1199px) {
   .index-head {
-    grid-template-columns: [cv] 76px [nm] minmax(140px, 1fr) [bk] 72px [rd] 80px [ad] 96px;
+    grid-template-columns: [nm] minmax(140px, 1fr) [bk] 72px [rd] 80px [ad] 96px;
   }
   .cell-lb {
     display: none;

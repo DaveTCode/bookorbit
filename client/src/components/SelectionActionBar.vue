@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
 import { computed, nextTick, ref, useSlots, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -646,12 +647,13 @@ watch(
                           <RefreshCw :size="14" />
                           <span>{{ t('components.selectionActionBar.refreshMetadata') }}</span>
                         </DropdownMenuItem>
-                        <DropdownMenuItem data-testid="action-bulk-re-extract-cover" @click="onReExtractCover">
+                        <DropdownMenuItem v-if="BOOK_COVERS_ENABLED" data-testid="action-bulk-re-extract-cover" @click="onReExtractCover">
                           <ImageDown :size="14" />
                           <span>{{ t('components.selectionActionBar.reExtractCover') }}</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           data-testid="action-bulk-embed-audio-cover"
+                          v-if="BOOK_COVERS_ENABLED"
                           :disabled="readOnlySelection"
                           :title="readOnlySelection ? t('library.readOnly.reason') : undefined"
                           @click="onEmbedAudioCover"

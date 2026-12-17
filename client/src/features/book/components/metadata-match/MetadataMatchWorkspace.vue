@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
@@ -186,6 +187,7 @@ function secondChoice(candidate: MetadataCandidate | null, medium: CoverMedium):
 const secondLabelKey = computed(() => `book.detail.editMetadata.diff.fields.${props.secondCover?.medium === 'audio' ? 'audioCover' : 'bookCover'}`)
 
 const covers = computed<CoverCardModel[]>(() => {
+  if (!BOOK_COVERS_ENABLED) return []
   const main = cover.value
   const models: CoverCardModel[] = [
     {

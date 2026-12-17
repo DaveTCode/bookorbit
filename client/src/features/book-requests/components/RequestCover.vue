@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { StoredBookRequestMediaKind } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type StoredBookRequestMediaKind } from '@bookorbit/types'
 import { requestMediaIcon } from '../requestMedia'
 
 const props = withDefaults(
@@ -58,7 +58,7 @@ function handleError() {
 
 <template>
   <img
-    v-if="showImage"
+    v-if="BOOK_COVERS_ENABLED && showImage"
     :src="currentSrc ?? undefined"
     alt=""
     class="shrink-0 rounded-xs border border-border bg-muted object-cover"
@@ -66,7 +66,12 @@ function handleError() {
     loading="lazy"
     @error="handleError"
   />
-  <div v-else class="flex shrink-0 items-center justify-center rounded-xs border border-border bg-muted" :class="props.class" aria-hidden="true">
+  <div
+    v-else-if="BOOK_COVERS_ENABLED"
+    class="flex shrink-0 items-center justify-center rounded-xs border border-border bg-muted"
+    :class="props.class"
+    aria-hidden="true"
+  >
     <component :is="icon" :size="iconSize" class="text-muted-foreground" />
   </div>
 </template>

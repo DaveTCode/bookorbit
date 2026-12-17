@@ -28,13 +28,13 @@ function makeService() {
   };
   const queryBuilder = { buildWhere: vi.fn().mockReturnValue(sql`visible`) };
   const coverStore = { versionsFor: vi.fn().mockResolvedValue(new Map()) };
-  const service = new TaxonomyService(repo as never, libraryService as never, bookService as never, queryBuilder as never, coverStore as never);
+  const service = new TaxonomyService(repo as never, libraryService as never, bookService as never, queryBuilder as never);
   return { service, repo, libraryService, bookService, queryBuilder, coverStore };
 }
 
 describe('TaxonomyService', () => {
   describe('findPage', () => {
-    it('attaches covers and both kind totals to the page', async () => {
+    it('returns empty legacy cover fields and both kind totals without selecting representatives', async () => {
       const { service, repo } = makeService();
       repo.findPage.mockResolvedValue({
         items: [{ id: 3, name: 'Fantasy', bookCount: 12, readCount: 4, readingCount: 1, libraryCount: 2, lastAddedAt: '2026-01-01' }],
@@ -46,17 +46,17 @@ describe('TaxonomyService', () => {
       const page = await service.findPage('genre', reqUser(), { page: 0, size: 50, sort: 'bookCount', order: 'desc', q: 'fan' });
 
       expect(page).toEqual({
-        items: [expect.objectContaining({ id: 3, coverBookIds: [10, 11] })],
+        items: [expect.objectContaining({ id: 3, coverBookIds: [], coverVersionByBookId: {} })],
         total: 1,
         page: 0,
         size: 50,
         totals: { genre: 40, tag: 9 },
       });
       expect(repo.findPage).toHaveBeenCalledWith(expect.objectContaining({ kind: 'genre', q: 'fan', sort: 'bookCount', order: 'desc', userId: 7 }));
-      expect(repo.findCoverBookIds).toHaveBeenCalledWith('genre', [3], expect.objectContaining({ libraryIds: [1, 2] }));
+      expect(repo.findCoverBookIds).not.toHaveBeenCalled();
     });
 
-    it('names the cover version of each cover book, in one lookup for the whole page', async () => {
+    it('does not fetch cover versions for a populated page', async () => {
       const { service, repo, coverStore } = makeService();
       const row = (id: number) => ({ id, name: `Name ${id}`, bookCount: 2, readCount: 0, readingCount: 0, libraryCount: 1, lastAddedAt: null });
       repo.findPage.mockResolvedValue({ items: [row(3), row(4), row(5)], total: 3 });
@@ -75,10 +75,9 @@ describe('TaxonomyService', () => {
 
       const page = await service.findPage('genre', reqUser(), {});
 
-      expect(coverStore.versionsFor).toHaveBeenCalledTimes(1);
-      expect(coverStore.versionsFor).toHaveBeenCalledWith([10, 11, 11, 12]);
-      expect(page.items.map((item) => item.coverVersionByBookId)).toEqual([{ 10: 'ebook:v10:-', 11: 'ebook:v11:-' }, { 11: 'ebook:v11:-' }, {}]);
-      expect(page.items.map((item) => item.coverBookIds)).toEqual([[10, 11], [11, 12], []]);
+      expect(coverStore.versionsFor).not.toHaveBeenCalled();
+      expect(page.items.map((item) => item.coverVersionByBookId)).toEqual([{}, {}, {}]);
+      expect(page.items.map((item) => item.coverBookIds)).toEqual([[], [], []]);
     });
 
     it('narrows to one library the viewer can open', async () => {

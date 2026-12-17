@@ -82,10 +82,6 @@ function makeService(withGateway = true, withJobChanges = false) {
   const notificationService = {
     notify: vi.fn().mockResolvedValue(undefined),
   };
-  const coverStore = {
-    fetchState: vi.fn().mockResolvedValue({ media: { hasEbook: true, hasAudio: false }, filled: { ebook: false, audio: false }, locked: [] }),
-  };
-
   const service = new BookMetadataFetchOrchestratorService(
     queueRepo as never,
     configService as never,
@@ -99,7 +95,6 @@ function makeService(withGateway = true, withJobChanges = false) {
     session,
     throttleTracker as never,
     notificationService as never,
-    coverStore as never,
     withGateway ? (gateway as never) : undefined,
     undefined,
     undefined,
@@ -122,7 +117,6 @@ function makeService(withGateway = true, withJobChanges = false) {
     gateway,
     jobChanges,
     notificationService,
-    coverStore,
   };
 }
 
@@ -261,44 +255,32 @@ describe('BookMetadataFetchOrchestratorService', () => {
     expect(session.getSnapshot().sessionDone).toBe(1);
   });
 
-  it('processOne marks queue row as done when the book disappears before its cover state is read', async () => {
-    const { service, queueRepo, bookReadService, pipeline, session, coverStore } = makeService();
-    session.addToTotal(1);
-    bookReadService.findById.mockResolvedValue({
-      book: { books: { libraryId: 2, status: 'present' }, book_metadata: { title: 'Gone' } },
-      authorRows: [],
-      genreRows: [],
-      narratorRows: [],
-      communityRatingRows: [],
-    });
-    coverStore.fetchState.mockResolvedValue(null);
-
-    await (service as any).processOne(16, 'Gone');
-
-    expect(queueRepo.markDone).toHaveBeenCalledWith(16);
-    expect(queueRepo.markFailed).not.toHaveBeenCalled();
-    expect(pipeline.runWithSources).not.toHaveBeenCalled();
-    expect(session.getSnapshot().sessionDone).toBe(1);
-  });
-
-  it('processOne passes the cover slot state from the store to the pipeline', async () => {
-    const { service, bookReadService, pipeline, coverStore } = makeService();
+  it.each([
+    { fileRows: [{ format: 'm4b', role: 'content' }], media: { hasEbook: false, hasAudio: true } },
+    { fileRows: [{ format: 'epub', role: 'content', mediaOverlayAvailable: true }], media: { hasEbook: true, hasAudio: true } },
+    { fileRows: [{ format: 'epub', role: 'content' }], media: { hasEbook: true, hasAudio: false } },
+  ])('derives non-cover metadata eligibility and provider media from files: $media', async ({ fileRows, media }) => {
+    const { service, bookReadService, pipeline, eligibilityService } = makeService();
     bookReadService.findById.mockResolvedValue({
       book: { books: { libraryId: 2, status: 'present' }, book_metadata: { title: 'Both media' } },
       authorRows: [],
       genreRows: [],
       narratorRows: [],
       communityRatingRows: [],
+      fileRows,
     });
-    coverStore.fetchState.mockResolvedValue({ media: { hasEbook: true, hasAudio: true }, filled: { ebook: false, audio: true }, locked: ['ebook'] });
     vi.spyOn(service as any, 'persistResolved').mockResolvedValue(0);
 
-    await (service as any).processOne(17, 'Both media');
+    await (service as any).processOne(17, 'Both media', 'event_import');
 
-    expect(coverStore.fetchState).toHaveBeenCalledWith(17);
-    expect(pipeline.runWithSources).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ cover: null, audioCover: true }), 2, {
-      coverMedia: { hasEbook: true, hasAudio: true },
-      lockedCoverSlots: ['ebook'],
+    expect(eligibilityService.isEligible).toHaveBeenCalledWith(
+      expect.objectContaining({ hasAudioCoverMedia: media.hasAudio, hasAudioCover: false }),
+      expect.any(Object),
+    );
+    expect(pipeline.runWithSources).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({ cover: null, audioCover: null }), 2, {
+      coverMedia: media,
+      lockedCoverSlots: [],
+      preserveExisting: true,
       cacheDirective: { policy: 'default', allowFallback: true },
     });
   });
@@ -615,7 +597,7 @@ describe('BookMetadataFetchOrchestratorService', () => {
   });
 
   it('processOne asks providers live when the queue row asked to ignore the cache', async () => {
-    const { service, bookReadService, coverStore, pipeline } = makeService();
+    const { service, bookReadService, pipeline } = makeService();
     bookReadService.findById.mockResolvedValue({
       book: { books: { libraryId: 2, status: 'present', primaryFileId: null }, book_metadata: { title: 'Fresh' } },
       authorRows: [],
@@ -624,7 +606,6 @@ describe('BookMetadataFetchOrchestratorService', () => {
       communityRatingRows: [],
       fileRows: [],
     });
-    coverStore.fetchState.mockResolvedValue({ media: { hasEbook: true, hasAudio: false }, filled: { ebook: true, audio: false }, locked: [] });
     vi.spyOn(service as any, 'persistResolved').mockResolvedValue(1);
 
     const outcome = await (service as any).processOne(8, 'Fresh', 'manual_trigger', true);

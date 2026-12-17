@@ -131,7 +131,7 @@ describe('RequestReviewPanel', () => {
     expect(link.attributes('target')).toBe('_blank')
   })
 
-  it('lists only the edition facts the file states, beside the cover it carried', () => {
+  it('lists only the edition facts the file states without rendering its cover', () => {
     const wrapper = render(
       {
         edition: {
@@ -155,17 +155,15 @@ describe('RequestReviewPanel', () => {
     expect(facts.text()).toContain('VersionUnabridged')
     expect(facts.text()).toContain('Chapters12')
     expect(facts.text()).not.toContain('Pages')
-    expect(wrapper.get('img').attributes('alt')).toBe('Cover found in the imported file')
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 
   it('draws no edition section for a file that states nothing and carries no cover', () => {
     expect(render().text()).not.toContain('What the file says it is')
   })
 
-  it('drops a cover that will not load and keeps the facts', async () => {
+  it('does not render an edition section for legacy cover data alone', () => {
     const wrapper = render({ edition: null }, { coverUrl: '/api/v1/admin/book-requests/7/review/cover?entry=100' })
-
-    await wrapper.get('img').trigger('error')
 
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('What the file says it is')

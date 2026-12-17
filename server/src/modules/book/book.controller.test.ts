@@ -485,20 +485,6 @@ describe('BookController', () => {
       one: 'Bulk refreshed metadata for 1 book',
       many: 'Bulk refreshed metadata for 3 books',
     },
-    {
-      method: 'bulkReExtractCover' as const,
-      kind: 'book-re-extract-cover',
-      action: AuditAction.BookBulkCoverReextract,
-      one: 'Bulk re-extracted covers for 1 book',
-      many: 'Bulk re-extracted covers for 3 books',
-    },
-    {
-      method: 'bulkEmbedAudioCover' as const,
-      kind: 'book-embed-audio-cover',
-      action: AuditAction.BookBulkEmbedAudioCover,
-      one: 'Bulk embedded audiobook covers for 1 book',
-      many: 'Bulk embedded audiobook covers for 3 books',
-    },
   ])('starts a $kind bulk run on the resolved selection and audits the resolved count', async ({ method, kind, action, one, many }) => {
     const { controller, bookService, bulkRuns } = makeController();
     const { reply } = makeReply();
@@ -539,6 +525,19 @@ describe('BookController', () => {
 
     expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(dto, user);
     expect(bookService.bulkSetStatus).toHaveBeenCalledWith([7, 9], dto, user);
+  });
+
+  it.each(['bulkReExtractCover', 'bulkEmbedAudioCover'] as const)('rejects disabled %s without starting a bulk run', async (method) => {
+    const { controller, bookService, bulkRuns } = makeController();
+    const { reply } = makeReply();
+    const user = makeUser();
+    const dto = { bookIds: [7] };
+    bookService.resolveSelectionToIds.mockResolvedValue([7]);
+
+    await expect(controller[method](dto, user, reply)).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(dto, user, 'editor');
+    expect(bulkRuns.startAndStream).not.toHaveBeenCalled();
   });
 
   it.each(['bulkRefreshMetadata', 'bulkReExtractCover', 'bulkEmbedAudioCover'] as const)(
@@ -583,40 +582,36 @@ describe('BookController', () => {
       return { controller, bookService, repo };
     }
 
-    it.each([
-      { method: 'bulkRefreshMetadata' as const, done: { done: true, processed: 0, failed: 0 } },
-      { method: 'bulkReExtractCover' as const, done: { done: true, processed: 0, updated: 0 } },
-      { method: 'bulkEmbedAudioCover' as const, done: { done: true, processed: 0, succeeded: 0, failed: 0, skipped: 0, cancelled: false } },
-    ])('answers an empty $method selection with the empty done event and creates no run', async ({ method, done }) => {
-      const { controller, bookService, repo } = makeStreamingController();
-      const { reply, raw } = makeReply();
-      bookService.resolveSelectionToIds.mockResolvedValue([]);
-
-      await controller[method]({ query: {} } as never, makeUser(), reply);
-
-      expect(raw.writeHead).toHaveBeenCalledWith(200, expect.objectContaining({ 'Content-Type': 'text/event-stream' }));
-      expect(raw.write).toHaveBeenCalledOnce();
-      expect(raw.write).toHaveBeenCalledWith(`data: ${JSON.stringify(done)}\n\n`);
-      expect(raw.end).toHaveBeenCalled();
-      expect(repo.insertWithinLimit).not.toHaveBeenCalled();
-    });
-
-    it.each(['bulkRefreshMetadata', 'bulkReExtractCover', 'bulkEmbedAudioCover'] as const)(
-      'answers %s with 429 before the stream when ten runs are unfinished',
-      async (method) => {
-        const { controller, repo } = makeStreamingController(BULK_RUN_MAX_UNFINISHED);
+    it.each([{ method: 'bulkRefreshMetadata' as const, done: { done: true, processed: 0, failed: 0 } }])(
+      'answers an empty $method selection with the empty done event and creates no run',
+      async ({ method, done }) => {
+        const { controller, bookService, repo } = makeStreamingController();
         const { reply, raw } = makeReply();
+        bookService.resolveSelectionToIds.mockResolvedValue([]);
 
-        const result = controller[method]({ bookIds: [9] }, makeUser(), reply);
+        await controller[method]({ query: {} } as never, makeUser(), reply);
 
-        await expect(result).rejects.toBeInstanceOf(HttpException);
-        await expect(result).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
-        expect(repo.insertWithinLimit).toHaveBeenCalledOnce();
-        await expect(repo.insertWithinLimit.mock.results[0]!.value).resolves.toBeNull();
-        expect(raw.writeHead).not.toHaveBeenCalled();
-        expect(raw.write).not.toHaveBeenCalled();
+        expect(raw.writeHead).toHaveBeenCalledWith(200, expect.objectContaining({ 'Content-Type': 'text/event-stream' }));
+        expect(raw.write).toHaveBeenCalledOnce();
+        expect(raw.write).toHaveBeenCalledWith(`data: ${JSON.stringify(done)}\n\n`);
+        expect(raw.end).toHaveBeenCalled();
+        expect(repo.insertWithinLimit).not.toHaveBeenCalled();
       },
     );
+
+    it.each(['bulkRefreshMetadata'] as const)('answers %s with 429 before the stream when ten runs are unfinished', async (method) => {
+      const { controller, repo } = makeStreamingController(BULK_RUN_MAX_UNFINISHED);
+      const { reply, raw } = makeReply();
+
+      const result = controller[method]({ bookIds: [9] }, makeUser(), reply);
+
+      await expect(result).rejects.toBeInstanceOf(HttpException);
+      await expect(result).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+      expect(repo.insertWithinLimit).toHaveBeenCalledOnce();
+      await expect(repo.insertWithinLimit.mock.results[0]!.value).resolves.toBeNull();
+      expect(raw.writeHead).not.toHaveBeenCalled();
+      expect(raw.write).not.toHaveBeenCalled();
+    });
   });
 
   it('embeds the audiobook cover of one book for the calling user', async () => {

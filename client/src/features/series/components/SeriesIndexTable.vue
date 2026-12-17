@@ -69,7 +69,6 @@ function handleOpen(seriesId: number) {
     }"
   >
     <div class="index-head" role="row">
-      <span />
       <button
         v-for="column in columns"
         :key="column.key"
@@ -110,7 +109,7 @@ function handleOpen(seriesId: number) {
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
   grid-template-columns:
-    [cv] 88px [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr)
+    [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr)
     [pg] 62px [nx] minmax(110px, 1.05fr) [ad] 82px;
 }
 
@@ -168,7 +167,7 @@ function handleOpen(seriesId: number) {
 
 @media (max-width: 1439px) {
   .index-head {
-    grid-template-columns: [cv] 88px [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr) [pg] 62px [nx] minmax(108px, 1fr);
+    grid-template-columns: [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr) [pg] 62px [nx] minmax(108px, 1fr);
   }
   .cell-ad {
     display: none;
@@ -177,7 +176,7 @@ function handleOpen(seriesId: number) {
 
 @media (max-width: 1199px) {
   .index-head {
-    grid-template-columns: [cv] 76px [nm] minmax(140px, 1.5fr) [tk] minmax(140px, 2fr) [pg] 60px;
+    grid-template-columns: [nm] minmax(140px, 1.5fr) [tk] minmax(140px, 2fr) [pg] 60px;
   }
   .cell-nx {
     display: none;

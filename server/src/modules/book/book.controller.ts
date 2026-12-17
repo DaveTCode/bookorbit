@@ -20,6 +20,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { ZipArchive } from 'archiver';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import type { FastifyReply } from 'fastify';
@@ -188,6 +189,7 @@ export class BookController {
   @ForbidPermission(Permission.DemoRestricted, 'Demo-restricted account cannot perform bulk edits')
   async bulkReExtractCover(@Body() dto: BulkBookIdsDto, @CurrentUser() user: RequestUser, @Res() reply: FastifyReply) {
     const ids = await this.bookService.resolveSelectionToIds(dto, user, 'editor');
+    if (!BOOK_COVERS_ENABLED) throw new BadRequestException('Book covers are not supported by this catalog');
     await this.bulkRuns.startAndStream(reply, {
       kind: 'book-re-extract-cover',
       subjectIds: ids,
@@ -205,6 +207,7 @@ export class BookController {
   @ForbidPermission(Permission.DemoRestricted, 'Demo-restricted account cannot perform bulk edits')
   async bulkEmbedAudioCover(@Body() dto: BulkBookIdsDto, @CurrentUser() user: RequestUser, @Res() reply: FastifyReply) {
     const ids = await this.bookService.resolveSelectionToIds(dto, user, 'editor');
+    if (!BOOK_COVERS_ENABLED) throw new BadRequestException('Book covers are not supported by this catalog');
     await this.bulkRuns.startAndStream(reply, {
       kind: 'book-embed-audio-cover',
       subjectIds: ids,

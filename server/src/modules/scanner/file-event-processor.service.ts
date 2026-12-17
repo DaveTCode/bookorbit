@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import { readdir, stat } from 'fs/promises';
 import type { BigIntStats } from 'fs';
 import { dirname, join, relative } from 'path';
@@ -236,6 +237,7 @@ export class FileEventProcessorService {
    * new or edited one inside a known book folder is registered by rescanning that folder.
    */
   private async handleFolderImageChange(absolutePath: string, scopeLibraryId?: number): Promise<FileEventResult> {
+    if (!BOOK_COVERS_ENABLED) return { type: 'noop' };
     const folderPath = dirname(absolutePath);
     const books = await this.scannerRepo.findBooksByFolderPath(folderPath, scopeLibraryId);
     return books.some((book) => book.folderPath === folderPath && book.status !== 'missing')

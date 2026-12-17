@@ -1596,7 +1596,7 @@ export class OpdsBookService {
           language: row.language,
           publisher: row.publisher,
           isbn13: row.isbn13,
-          hasCover: row.coverSource !== null,
+          hasCover: false,
           authors: authorsByBook.get(row.id) ?? [],
           files: filesByBook.get(row.id) ?? [],
           allFiles: allFilesByBook.get(row.id) ?? [],
@@ -1679,7 +1679,7 @@ function mapPreviewRow(row: {
   return {
     id: row.id,
     title: row.title ?? row.folderPath.split('/').pop() ?? 'Untitled',
-    hasCover: row.coverSource !== null,
+    hasCover: false,
     seriesIndex: row.seriesIndex,
     addedAt: row.addedAt,
     updatedAt: row.updatedAt,

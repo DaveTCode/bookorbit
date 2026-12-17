@@ -1,4 +1,5 @@
 import { PathService } from '../path/path.service';
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types';
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { unlink } from 'fs/promises';
 import { eq, inArray } from 'drizzle-orm';
@@ -104,6 +105,7 @@ export class BookDockService {
 
   async getCoverPath(id: number, userId: number, canManageAll: boolean): Promise<string> {
     const row = await this.findFileForUser(id, userId, canManageAll);
+    if (!BOOK_COVERS_ENABLED) throw new NotFoundException('No cover available');
     if (!row.coverPath) throw new NotFoundException('No cover available');
     return row.coverPath;
   }

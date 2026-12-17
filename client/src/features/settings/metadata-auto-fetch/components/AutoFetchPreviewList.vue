@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { BookMetadataFetchConditions, BookMetadataFetchPreviewBook } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, type BookMetadataFetchConditions, type BookMetadataFetchPreviewBook } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import BookCoverSurface from '@/features/book/components/BookCoverSurface.vue'
@@ -91,6 +91,7 @@ const showingText = computed(() => (props.matching ? t('settings.metadata.autoFe
         class="flex min-w-0 items-center gap-3 border-t border-border/70 py-2 first:border-t-0 @min-[48rem]:[&:nth-child(2)]:border-t-0 @min-[72rem]:[&:nth-child(3)]:border-t-0"
       >
         <BookCoverSurface
+          v-if="BOOK_COVERS_ENABLED"
           size="mini"
           :disable-spine="row.frame === '1/1'"
           class="book-cover-surface--spine-fitted relative flex h-[45px] w-[30px] shrink-0 overflow-hidden rounded-[3px]"

@@ -29,7 +29,7 @@ import {
   X,
   Zap,
 } from '@lucide/vue'
-import { isBookRequestFulfiller, isGrabbableBookRequestStatus, Permission, releaseInspectionBlocksGrab } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, isBookRequestFulfiller, isGrabbableBookRequestStatus, Permission, releaseInspectionBlocksGrab } from '@bookorbit/types'
 import type {
   BookRequestItem,
   BookRequestStatus,
@@ -788,7 +788,7 @@ function seriesTitles(release: ReleaseCandidateItem): string {
  * A cover column only when some release has one, so a list from sources without covers keeps its
  * width. A cover that fails to load leaves its placeholder rather than a broken image.
  */
-const showCovers = computed(() => releases.value.some((release) => release.hasCover))
+const showCovers = computed(() => BOOK_COVERS_ENABLED && releases.value.some((release) => release.hasCover))
 /**
  * An audiobook's cover is square and a book's is about 2:3, so the slot takes the medium's shape.
  * The two hold about the same area, and the square matches the score beside it.
@@ -1955,7 +1955,7 @@ function showEverySource(): void {
           @close="closeManual"
           @grab="handleManualGrab"
         />
-        <ReleaseCoverLightbox v-model:open="coverLightboxOpen" v-model:index="coverLightboxIndex" :items="coverItems" />
+        <ReleaseCoverLightbox v-if="showCovers" v-model:open="coverLightboxOpen" v-model:index="coverLightboxIndex" :items="coverItems" />
       </template>
     </div>
 

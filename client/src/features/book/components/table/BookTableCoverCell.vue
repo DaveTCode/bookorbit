@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Loader2 } from '@lucide/vue'
@@ -76,7 +77,7 @@ const adjustedTop = computed(() => {
 </script>
 
 <template>
-  <div class="relative" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
+  <div v-if="BOOK_COVERS_ENABLED" class="relative" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
     <BookCoverSurface
       size="mini"
       :disable-spine="isAudio"

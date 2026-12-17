@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, Pencil } from '@lucide/vue'
@@ -66,7 +67,7 @@ function handleOpenIssue(issue: SeriesIssue) {
 <template>
   <header class="@container mb-4 rounded-lg border border-border/70 bg-card/60 p-4">
     <div class="flex flex-col gap-4 @min-[700px]:flex-row @min-[700px]:items-start">
-      <div class="mx-auto w-full max-w-[360px] @min-[700px]:mx-0 @min-[700px]:w-[360px] @min-[700px]:shrink-0">
+      <div v-if="BOOK_COVERS_ENABLED" class="mx-auto w-full max-w-[360px] @min-[700px]:mx-0 @min-[700px]:w-[360px] @min-[700px]:shrink-0">
         <SeriesCoverFan :name="info.name" :covers="covers" />
       </div>
 

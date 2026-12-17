@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AuthUser, BookDetail, CoverMedium } from '@bookorbit/types'
+import type { AuthUser, BookDetail } from '@bookorbit/types'
 import { toast } from 'vue-sonner'
 import { api } from '@/lib/api'
 import EditMetadataTab from '../EditMetadataTab.vue'
@@ -25,26 +25,6 @@ vi.mock('@/features/auth/composables/usePermissions', () => ({
 
 const reminderUser = ref<AuthUser>({ id: 7, settings: {} } as AuthUser)
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: reminderUser }) }))
-
-const panel = {
-  hasPending: ref(false),
-  pendingMedia: ref<(CoverMedium | null)[]>([]),
-  busy: ref(false),
-  confirm: vi.fn<(media?: (CoverMedium | null)[]) => Promise<boolean>>(),
-  setUrl: vi.fn<(url: string) => void>(),
-  reset: vi.fn<() => void>(),
-}
-
-const CoverEditorPanelStub = defineComponent({
-  name: 'CoverEditorPanel',
-  props: ['book', 'lockedFields', 'disabled'],
-  emits: ['coverChanged', 'toggleLock'],
-  setup(_props, { expose }) {
-    expose(panel)
-    return {}
-  },
-  template: '<div data-test="cover-panel" />',
-})
 
 const MetadataSearchDrawerStub = defineComponent({
   name: 'MetadataSearchDrawer',
@@ -123,7 +103,6 @@ function mountTab(book: BookDetail) {
     props: { book },
     global: {
       stubs: {
-        CoverEditorPanel: CoverEditorPanelStub,
         MetadataSearchDrawer: MetadataSearchDrawerStub,
         MetadataSourceCard: true,
         MetadataFieldLabel: { props: ['field'], template: '<div :data-field="field"><slot name="action" /><slot /></div>' },
@@ -145,18 +124,11 @@ function saveButton(wrapper: ReturnType<typeof mountTab>) {
   return wrapper.findAll('button').find((button) => button.text().includes('common.save'))!
 }
 
-describe('EditMetadataTab cover tiles', () => {
+describe('EditMetadataTab metadata editing', () => {
   let savedBook: BookDetail
 
   beforeEach(() => {
     reminderUser.value = { id: 7, settings: {} } as AuthUser
-    panel.hasPending.value = false
-    panel.pendingMedia.value = []
-    panel.busy.value = false
-    panel.confirm.mockReset()
-    panel.confirm.mockResolvedValue(true)
-    panel.setUrl.mockReset()
-    panel.reset.mockReset()
     savedBook = makeBook()
     vi.mocked(api).mockReset()
     vi.mocked(api).mockImplementation(async (url, init) => {
@@ -193,18 +165,6 @@ describe('EditMetadataTab cover tiles', () => {
     await flushPromises()
     expect(popover.textContent).not.toContain('metadataReminders.fields.language.label')
     wrapper.unmount()
-  })
-
-  it('enables Save when the only change is an unsaved cover', async () => {
-    const wrapper = mountTab(makeBook())
-    await flushPromises()
-    expect(saveButton(wrapper).attributes('disabled')).toBeDefined()
-
-    panel.hasPending.value = true
-    panel.pendingMedia.value = ['audio']
-    await flushPromises()
-
-    expect(saveButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
   it('applies preview ISBNs to the editor and saves them only after Save', async () => {
@@ -476,179 +436,6 @@ describe('EditMetadataTab cover tiles', () => {
     expect(document.activeElement?.getAttribute('tabindex')).toBe('-1')
     expect(wrapper.element.contains(document.activeElement)).toBe(true)
     wrapper.unmount()
-  })
-
-  it('does not save the form when a cover fails to save', async () => {
-    const wrapper = mountTab(makeBook())
-    await flushPromises()
-    panel.hasPending.value = true
-    panel.pendingMedia.value = ['ebook', 'audio']
-    panel.confirm.mockResolvedValue(false)
-    await flushPromises()
-
-    await saveButton(wrapper).trigger('click')
-    await flushPromises()
-
-    expect(panel.confirm).toHaveBeenCalledWith(['ebook', 'audio'])
-    expect(patchCalls()).toHaveLength(0)
-  })
-
-  it('writes a cover whose slot the form unlocks only after the form save', async () => {
-    const wrapper = mountTab(makeBook({ lockedFields: ['audioCover'] }))
-    await flushPromises()
-    wrapper.getComponent(CoverEditorPanelStub).vm.$emit('toggleLock', 'audioCover')
-    panel.hasPending.value = true
-    panel.pendingMedia.value = ['ebook', 'audio']
-    savedBook = makeBook({ lockedFields: [] })
-    await flushPromises()
-
-    const order: string[] = []
-    panel.confirm.mockImplementation(async (media) => {
-      order.push(`covers:${(media ?? []).join(',')}`)
-      return true
-    })
-    vi.mocked(api).mockImplementation(async (url, init) => {
-      if (init?.method === 'PATCH') {
-        order.push('form')
-        return json({ book: savedBook, write: null, libraryAutoWriteEnabled: false })
-      }
-      return json([])
-    })
-
-    await saveButton(wrapper).trigger('click')
-    await flushPromises()
-
-    expect(order).toEqual(['covers:ebook', 'form', 'covers:audio'])
-    expect(JSON.parse(String(patchCalls()[0]![1]!.body)).lockedFields).toEqual([])
-  })
-
-  it('writes a cover staged while its locked slot was opened here, then locks the slot again', async () => {
-    const wrapper = mountTab(makeBook({ lockedFields: ['title', 'audioCover'] }))
-    await flushPromises()
-    const coverPanelStub = wrapper.getComponent(CoverEditorPanelStub)
-    coverPanelStub.vm.$emit('toggleLock', 'audioCover')
-    await flushPromises()
-    panel.hasPending.value = true
-    panel.pendingMedia.value = ['audio']
-    coverPanelStub.vm.$emit('toggleLock', 'audioCover')
-    await flushPromises()
-
-    const order: string[] = []
-    panel.confirm.mockImplementation(async (media) => {
-      if (!media?.length) return true
-      order.push(`covers:${media.join(',')}`)
-      coverPanelStub.vm.$emit('coverChanged', 'audio')
-      return true
-    })
-    const relockedBook = makeBook({ lockedFields: ['title', 'audioCover'] })
-    vi.mocked(api).mockImplementation(async (url, init) => {
-      if (init?.method !== 'PATCH') return json([])
-      const lockedFields = JSON.parse(String(init.body)).lockedFields
-      if (String(url).endsWith('/metadata-locks')) {
-        order.push(`locks:${lockedFields.join(',')}`)
-        return json(relockedBook)
-      }
-      order.push(`form:${lockedFields.join(',')}`)
-      return json({ book: makeBook({ lockedFields: ['title'] }), write: null, libraryAutoWriteEnabled: false })
-    })
-
-    await saveButton(wrapper).trigger('click')
-    await flushPromises()
-
-    expect(order).toEqual(['form:title', 'covers:audio', 'locks:title,audioCover'])
-    expect(wrapper.emitted('saved')!.at(-1)).toEqual([relockedBook])
-    expect(wrapper.emitted('coverChanged')).toEqual([['audio']])
-    expect(coverPanelStub.props('lockedFields')).toEqual(['title', 'audioCover'])
-  })
-
-  it('locks the slot again when the cover staged in it fails to save', async () => {
-    const wrapper = mountTab(makeBook({ lockedFields: ['audioCover'] }))
-    await flushPromises()
-    const coverPanelStub = wrapper.getComponent(CoverEditorPanelStub)
-    coverPanelStub.vm.$emit('toggleLock', 'audioCover')
-    await flushPromises()
-    panel.hasPending.value = true
-    panel.pendingMedia.value = ['audio']
-    coverPanelStub.vm.$emit('toggleLock', 'audioCover')
-    await flushPromises()
-    panel.confirm.mockImplementation(async (media) => !media?.length)
-    savedBook = makeBook({ lockedFields: [] })
-
-    await saveButton(wrapper).trigger('click')
-    await flushPromises()
-
-    expect(panel.confirm).toHaveBeenLastCalledWith(['audio'])
-    expect(patchCalls().map(([url, init]) => [String(url).split('/').at(-1), JSON.parse(String(init!.body)).lockedFields])).toEqual([
-      ['metadata-and-locks', []],
-      ['metadata-locks', ['audioCover']],
-    ])
-  })
-
-  it('clears the unsaved covers with the rest of the form', async () => {
-    const wrapper = mountTab(makeBook())
-    await flushPromises()
-    panel.hasPending.value = true
-    await flushPromises()
-
-    await wrapper.get('[aria-label="common.cancel"]').trigger('click')
-
-    expect(panel.reset).toHaveBeenCalledTimes(1)
-  })
-
-  it('passes each tile lock from the form, and toggles the one a tile asks for', async () => {
-    const wrapper = mountTab(makeBook({ lockedFields: ['cover'] }))
-    await flushPromises()
-
-    expect(wrapper.getComponent(CoverEditorPanelStub).props('lockedFields')).toEqual(['cover'])
-    wrapper.getComponent(CoverEditorPanelStub).vm.$emit('toggleLock', 'audioCover')
-    await flushPromises()
-
-    expect(wrapper.getComponent(CoverEditorPanelStub).props('lockedFields')).toEqual(['cover', 'audioCover'])
-  })
-
-  it('checks the audiobook cover lock before applying a searched cover to a book without an ebook', async () => {
-    const wrapper = mountTab(makeBook({ coverMedia: ['audio'], lockedFields: ['audioCover'] }))
-    await flushPromises()
-    await wrapper.get('[aria-label="common.search"]').trigger('click')
-
-    wrapper.getComponent(MetadataSearchDrawerStub).vm.$emit('apply', { formPatch: {}, coverUrl: 'https://example.com/square.jpg' })
-    await flushPromises()
-
-    expect(panel.setUrl).not.toHaveBeenCalled()
-  })
-
-  it('applies a searched cover to the panel when its slot is unlocked', async () => {
-    const wrapper = mountTab(makeBook({ lockedFields: ['audioCover'] }))
-    await flushPromises()
-    await wrapper.get('[aria-label="common.search"]').trigger('click')
-
-    wrapper.getComponent(MetadataSearchDrawerStub).vm.$emit('apply', { formPatch: {}, coverUrl: 'https://example.com/portrait.jpg' })
-    await flushPromises()
-
-    expect(panel.setUrl).toHaveBeenCalledWith('https://example.com/portrait.jpg', 'ebook')
-  })
-
-  it('stages each searched cover on its own tile, skipping a locked one', async () => {
-    const wrapper = mountTab(makeBook({ coverMedia: ['ebook', 'audio'], lockedFields: ['cover'] }))
-    await flushPromises()
-    await wrapper.get('[aria-label="common.search"]').trigger('click')
-
-    wrapper
-      .getComponent(MetadataSearchDrawerStub)
-      .vm.$emit('apply', { formPatch: {}, coverUrl: 'https://example.com/portrait.jpg', audioCoverUrl: 'https://example.com/square.jpg' })
-    await flushPromises()
-
-    expect(panel.setUrl).toHaveBeenCalledTimes(1)
-    expect(panel.setUrl).toHaveBeenCalledWith('https://example.com/square.jpg', 'audio')
-  })
-
-  it('reports a cover change with its medium', async () => {
-    const wrapper = mountTab(makeBook())
-    await flushPromises()
-
-    wrapper.getComponent(CoverEditorPanelStub).vm.$emit('coverChanged', 'audio')
-
-    expect(wrapper.emitted('coverChanged')).toEqual([['audio']])
   })
 })
 

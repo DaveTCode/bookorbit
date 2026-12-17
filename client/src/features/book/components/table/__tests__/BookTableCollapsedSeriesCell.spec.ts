@@ -80,12 +80,11 @@ function mountCell(
 }
 
 describe('BookTableCollapsedSeriesCell comic flag', () => {
-  it('flags comic series covers via isComic', () => {
+  it('does not mount artwork surfaces for a legacy comic cover column', () => {
     const wrapper = mountCell('cbz')
     const surfaces = wrapper.findAll('[data-testid="surface"]')
 
-    expect(surfaces.length).toBeGreaterThan(0)
-    expect(surfaces.every((s) => s.attributes('data-comic') === 'true')).toBe(true)
+    expect(surfaces).toHaveLength(0)
   })
 
   it('does not flag non-comic series covers', () => {
@@ -95,12 +94,11 @@ describe('BookTableCollapsedSeriesCell comic flag', () => {
     expect(surfaces.every((s) => s.attributes('data-comic') === 'false')).toBe(true)
   })
 
-  it('versions collapsed cover thumbnails with child timestamps', () => {
+  it('does not request collapsed thumbnails with retained child timestamps', () => {
     const wrapper = mountCell('epub')
     const imgs = wrapper.findAll('img')
 
-    expect(imgs[0]!.attributes('src')).toBe('/api/v1/books/10/thumbnail?t=1704067200000')
-    expect(imgs[1]!.attributes('src')).toBe('/api/v1/books/11/thumbnail?t=1706745600000')
+    expect(imgs).toHaveLength(0)
   })
 
   it('identifies the series marker with a keyboard-triggered tooltip', () => {

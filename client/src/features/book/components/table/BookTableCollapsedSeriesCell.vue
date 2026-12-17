@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, LibraryBig, Newspaper } from '@lucide/vue'
-import { FORMAT_TO_GROUP, isComicFormat, type BookCard } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, FORMAT_TO_GROUP, isComicFormat, type BookCard } from '@bookorbit/types'
 import BookCoverSurface from '../BookCoverSurface.vue'
 import CommunityRatingBadge from '../CommunityRatingBadge.vue'
 import BookTableChipsCell from './BookTableChipsCell.vue'
@@ -74,7 +74,7 @@ function handleOpenSeries() {
     </div>
   </div>
 
-  <div v-else-if="colId === 'cover'" class="flex h-9 items-center">
+  <div v-else-if="BOOK_COVERS_ENABLED && colId === 'cover'" class="flex h-9 items-center">
     <!-- Cover row: up to 4 thumbnails -->
     <div class="flex shrink-0 gap-0.5 min-w-9" :class="coverIds.length <= 1 ? 'justify-center' : 'justify-start'">
       <BookCoverSurface

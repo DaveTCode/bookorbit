@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/i18n/formatters'
@@ -158,7 +159,7 @@ function buildMetadataPatchFromForm(): Partial<BookDockMetadata> {
     genres: form.genres.length > 0 ? [...form.genres] : undefined,
     // Sent even when empty: filing falls back to the file's own tags wherever the edit has none.
     tags: [...form.tags],
-    coverUrl: selectedCoverUrl.value || undefined,
+    coverUrl: BOOK_COVERS_ENABLED ? selectedCoverUrl.value || undefined : undefined,
   }
 }
 
@@ -496,7 +497,7 @@ onMounted(() => {
       </button>
 
       <div class="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0 pr-12">
-        <div class="relative size-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
+        <div v-if="BOOK_COVERS_ENABLED" class="relative size-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
           <img
             :src="currentBookDockCoverUrl"
             alt=""

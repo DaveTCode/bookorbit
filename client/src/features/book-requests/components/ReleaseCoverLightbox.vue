@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight, X } from '@lucide/vue'
@@ -49,7 +50,7 @@ function handleKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <DialogRoot :open="props.open" @update:open="(open: boolean) => emit('update:open', open)">
+  <DialogRoot v-if="BOOK_COVERS_ENABLED" :open="props.open" @update:open="(open: boolean) => emit('update:open', open)">
     <DialogPortal>
       <DialogOverlay
         class="fixed inset-0 z-50 bg-scrim-media data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none"

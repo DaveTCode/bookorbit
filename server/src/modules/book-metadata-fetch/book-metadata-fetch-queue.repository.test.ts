@@ -145,19 +145,19 @@ describe('BookMetadataFetchQueueRepository', () => {
     expect(sqlCalls.some((call) => call.slice(1).includes(bookFiles.mediaOverlayAvailable))).toBe(true);
   });
 
-  it('fetchEligibleBookIds finds books whose cover media include audio and whose audio slot is empty', async () => {
+  it.each(['cover', 'audioCover'] as const)('ignores legacy %s triggers without querying cover slots', async (field) => {
     const { db, selectBuilder } = makeDb();
-    selectBuilder.where.mockResolvedValueOnce([{ bookId: 9 }]);
+    selectBuilder.where.mockResolvedValueOnce([]);
     const repo = new BookMetadataFetchQueueRepository(db as never);
     const config = baseConfig();
     config.conditions.missingFields.enabled = true;
-    config.conditions.missingFields.fields = ['audioCover'];
+    config.conditions.missingFields.fields = [field];
 
-    await expect(repo.fetchEligibleBookIds(config)).resolves.toEqual([9]);
+    await expect(repo.fetchEligibleBookIds(config)).resolves.toEqual([]);
 
     const sqlCalls = vi.mocked(sql).mock.calls;
-    expect(sqlCalls.some((call) => call.slice(1).includes(bookCovers) && call.slice(1).includes('audio'))).toBe(true);
-    expect(sqlCalls.some((call) => call.slice(1).includes(bookFiles.mediaOverlayAvailable))).toBe(true);
+    expect(sqlCalls.some((call) => call.slice(1).includes(bookCovers))).toBe(false);
+    expect(sqlCalls.some((call) => call[0].join('') === 'FALSE')).toBe(true);
   });
 
   it('schedules books without a first published year by a plain null check', async () => {

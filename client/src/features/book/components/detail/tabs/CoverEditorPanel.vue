@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed, nextTick, onUnmounted, reactive, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Image, ImagePlus, ImageUp, Link, Loader2, Lock, LockOpen, Maximize2, RotateCcw, Search, Upload } from '@lucide/vue'
@@ -287,7 +288,7 @@ onUnmounted(() => clearTimeout(debounceTimer))
 </script>
 
 <template>
-  <div class="@container/cover-editor">
+  <div v-if="BOOK_COVERS_ENABLED" class="@container/cover-editor">
     <div class="flex min-w-0 flex-col gap-3" :class="isMultiSlot ? '' : '@min-[21rem]/cover-editor:flex-row @min-[21rem]/cover-editor:gap-5'">
       <!-- Two slots: a radio group of tiles. Each tile's lock and zoom sit beside its radio, not inside it. -->
       <div

@@ -47,20 +47,15 @@ function makeService() {
   const userBookStatusService = {
     findByBookIds: vi.fn().mockResolvedValue(new Map()),
   };
-  const coverStore = {
-    facesFor: vi.fn().mockResolvedValue(new Map()),
-  };
-
   const service = new RecommendationService(
     recRepo as never,
     bookRepo as never,
     libraryService as never,
     embedder as never,
     userBookStatusService as never,
-    coverStore as never,
   );
 
-  return { service, recRepo, bookRepo, libraryService, embedder, userBookStatusService, coverStore };
+  return { service, recRepo, bookRepo, libraryService, embedder, userBookStatusService };
 }
 
 describe('RecommendationService', () => {
@@ -444,7 +439,7 @@ describe('RecommendationService', () => {
           coverAspectRatio: '2/3',
           updatedAt: null,
           seriesIndex: '1',
-          hasCover: true,
+          hasCover: false,
           authors: ['Brandon Sanderson'],
           isAudiobook: false,
           readStatus: null,
@@ -466,7 +461,7 @@ describe('RecommendationService', () => {
           coverAspectRatio: '2/3',
           updatedAt: null,
           seriesIndex: '3',
-          hasCover: true,
+          hasCover: false,
           authors: ['Brandon Sanderson'],
           isAudiobook: false,
           readStatus: null,
@@ -573,7 +568,7 @@ describe('RecommendationService', () => {
           title: 'Other Book A',
           coverAspectRatio: '2/3',
           updatedAt: null,
-          hasCover: true,
+          hasCover: false,
           authors: ['Jane Austen'],
           isAudiobook: false,
           readStatus: null,
@@ -610,20 +605,20 @@ describe('RecommendationService', () => {
       expect(result[1].readStatus).toBeNull();
     });
 
-    it("replaces the library's shape with each book's cover face", async () => {
-      const { service, bookRepo, recRepo, libraryService, coverStore } = makeService();
+    it('does not advertise legacy artwork or enrich cover versions', async () => {
+      const { service, bookRepo, recRepo, libraryService } = makeService();
       bookRepo.findLibraryIdByBookId.mockResolvedValue(5);
       libraryService.findAccessibleLibraryIds.mockResolvedValue([5]);
       recRepo.findAuthorBooks.mockResolvedValue([
         { bookId: 10, title: 'Audio First', coverAspectRatio: '2/3', updatedAt: null, coverSource: 'extracted', authorNames: [], isAudiobook: true },
         { bookId: 20, title: 'No Face', coverAspectRatio: '2/3', updatedAt: null, coverSource: null, authorNames: [], isAudiobook: false },
       ]);
-      coverStore.facesFor.mockResolvedValue(new Map([[10, { coverAspectRatio: '1/1', coverVersion: 'audio:a:b' }]]));
 
       const result = await service.getAuthorBooks(1, makeUser());
 
-      expect(coverStore.facesFor).toHaveBeenCalledWith([10, 20]);
-      expect(result[0]).toMatchObject({ coverAspectRatio: '1/1', coverVersion: 'audio:a:b' });
+      expect(result[0]).toMatchObject({ coverAspectRatio: '2/3', hasCover: false });
+      expect(result[0].coverVersion).toBeUndefined();
+      expect(result[1].hasCover).toBe(false);
       expect(result[1].coverAspectRatio).toBe('2/3');
       expect(result[1].coverVersion).toBeUndefined();
     });

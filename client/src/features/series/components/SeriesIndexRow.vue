@@ -5,8 +5,6 @@ import { useI18n } from 'vue-i18n'
 import { ChevronRight } from '@lucide/vue'
 import type { SeriesSummary } from '@bookorbit/types'
 import { formatNumber, formatPercent, formatRelativeFromNow } from '@/i18n/formatters'
-import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
-import BookCoverArtwork from '@/features/book/components/BookCoverArtwork.vue'
 import ActivateLink from '@/components/ActivateLink.vue'
 import SeriesVolumeTrack from './SeriesVolumeTrack.vue'
 import SeriesLibraryChip from './SeriesLibraryChip.vue'
@@ -22,7 +20,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { coverUrl } = useCoverVersions()
 
 const isMagazine = computed(() => props.series.kind === 'periodical')
 const facts = computed(() => seriesRowFacts(props.series))
@@ -114,10 +111,6 @@ const addedLabel = computed(() => {
   return date ? formatRelativeFromNow(date) : '-'
 })
 
-function slotCoverSrc(bookId: number | null): string | null {
-  return bookId === null ? null : coverUrl(bookId, 'thumbnail', props.series.coverVersionByBookId?.[bookId])
-}
-
 const location = computed<RouteLocationRaw>(() => seriesLocation(props.series.id, props.series.kind))
 
 const rowLabel = computed(() => {
@@ -142,27 +135,6 @@ function handleOpen() {
     @activate="handleOpen"
     @keydown.space.prevent="handleOpen"
   >
-    <div class="cell-covers flex h-full min-w-0 items-center">
-      <div
-        v-for="(slot, i) in covers"
-        :key="slot.bookId ?? `c${i}`"
-        class="relative shrink-0 overflow-hidden rounded-[2px] bg-surface-3 shadow-sm"
-        :class="i > 0 ? '-ml-[var(--index-cover-overlap)]' : ''"
-        :style="{ zIndex: 3 - i, height: 'var(--index-cover-height)', width: 'var(--index-cover-width)' }"
-      >
-        <BookCoverArtwork
-          :src="slotCoverSrc(slot.bookId)"
-          :has-cover="slot.bookId !== null"
-          :title="slot.title ?? series.name"
-          :seed="`${series.name}-${slot.bookId ?? i}`"
-          alt=""
-          mode="fill-crop"
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
-    </div>
-
     <div class="cell-name min-w-0">
       <div class="truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground">{{ series.name }}</div>
       <div class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
@@ -238,7 +210,7 @@ function handleOpen() {
   min-width: 0;
   height: var(--index-row-height);
   grid-template-columns:
-    [cv] 88px [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr)
+    [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr)
     [pg] 62px [nx] minmax(110px, 1.05fr) [ad] 82px;
 }
 
@@ -260,7 +232,7 @@ function handleOpen() {
 /* Progressive column shedding: the row sheds what it cannot hold rather than scrolling sideways. */
 @media (max-width: 1439px) {
   .series-index-row {
-    grid-template-columns: [cv] 88px [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr) [pg] 62px [nx] minmax(108px, 1fr);
+    grid-template-columns: [nm] minmax(150px, 1.45fr) [tk] minmax(150px, 2fr) [pg] 62px [nx] minmax(108px, 1fr);
   }
   .cell-added {
     display: none;
@@ -269,7 +241,7 @@ function handleOpen() {
 
 @media (max-width: 1199px) {
   .series-index-row {
-    grid-template-columns: [cv] 76px [nm] minmax(140px, 1.5fr) [tk] minmax(140px, 2fr) [pg] 60px;
+    grid-template-columns: [nm] minmax(140px, 1.5fr) [tk] minmax(140px, 2fr) [pg] 60px;
   }
   .cell-next {
     display: none;
@@ -284,10 +256,10 @@ function handleOpen() {
 
 @media (max-width: 849px) {
   .series-index-row {
-    grid-template-columns: [cv] auto [nm] minmax(0, 1fr) [pg] auto;
+    grid-template-columns: [nm] minmax(0, 1fr) [pg] auto;
     grid-template-areas:
-      'cv nm pg'
-      'cv tk tk';
+      'nm pg'
+      'tk tk';
     height: auto;
     min-height: var(--index-row-height);
     padding: 10px 12px;

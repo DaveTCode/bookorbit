@@ -29,11 +29,6 @@ const stubs = {
   RouterLink: RouterLinkStub,
 }
 
-function artworkSrc(wrapper: ReturnType<typeof mount>) {
-  return wrapper.get('[data-testid="artwork"]').attributes('data-src')
-}
-
-const VERSIONED = (bookId: number, version: string) => `/api/v1/books/${bookId}/thumbnail?t=${encodeURIComponent(version)}`
 const HIGHLIGHT: HighlightOfTheDayWidgetData = {
   text: 'A quote',
   note: null,
@@ -45,8 +40,8 @@ const HIGHLIGHT: HighlightOfTheDayWidgetData = {
   createdAt: '2026-01-01T00:00:00.000Z',
 }
 
-describe('dashboard widget cover urls', () => {
-  it('requests the cover of a book being read by the version the server names', async () => {
+describe('cover-free dashboard widgets', () => {
+  it('keeps the currently reading title without requesting its versioned cover', async () => {
     const data: CurrentlyReadingWidgetData = {
       books: [
         {
@@ -70,19 +65,21 @@ describe('dashboard widget cover urls', () => {
     const wrapper = mount(CurrentlyReadingWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(artworkSrc(wrapper)).toBe(VERSIONED(1, 'ebook:v1:-'))
+    expect(wrapper.text()).toContain('Saga')
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 
-  it('requests the cover of the highlight book by the version the server names', async () => {
+  it('keeps the highlight without requesting the versioned cover', async () => {
     api.fetchHighlightOfTheDay.mockResolvedValue(HIGHLIGHT)
 
     const wrapper = mount(HighlightOfTheDayWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(artworkSrc(wrapper)).toBe(VERSIONED(3, 'ebook:v3:-'))
+    expect(wrapper.text()).toContain('A quote')
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 
-  it('requests the cover of a neglected gem by the version the server names', async () => {
+  it('keeps the neglected gem title without requesting its versioned cover', async () => {
     const data: NeglectedGemsWidgetData = {
       gems: [{ bookId: 2, title: 'Gem', hasCover: true, coverVersion: 'ebook:v2:-', rating: 5, waitingDays: 100, genre: null }],
     }
@@ -91,10 +88,11 @@ describe('dashboard widget cover urls', () => {
     const wrapper = mount(NeglectedGemsWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(artworkSrc(wrapper)).toBe(VERSIONED(2, 'ebook:v2:-'))
+    expect(wrapper.text()).toContain('Gem')
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 
-  it('requests the cover of the long-wait book by the version the server names', async () => {
+  it('keeps the long-wait title without requesting its versioned cover', async () => {
     const data: LongWaitWidgetData = {
       bookId: 4,
       title: 'Old',
@@ -112,10 +110,11 @@ describe('dashboard widget cover urls', () => {
     const wrapper = mount(LongWaitWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(artworkSrc(wrapper)).toBe(VERSIONED(4, 'ebook:v4:-'))
+    expect(wrapper.text()).toContain('Old')
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 
-  it('requests the bare path when the server names no version', async () => {
+  it('does not fall back to an unversioned cover', async () => {
     api.fetchLongWait.mockResolvedValue({
       bookId: 4,
       title: 'Old',
@@ -131,7 +130,7 @@ describe('dashboard widget cover urls', () => {
     const wrapper = mount(LongWaitWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(artworkSrc(wrapper)).toBe('/api/v1/books/4/thumbnail')
+    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
   })
 })
 

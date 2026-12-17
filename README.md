@@ -37,6 +37,16 @@ A self-hosted library and reading platform for ebooks, PDFs, audiobooks, and com
 
 ---
 
+## Lit catalog policy
+
+The `lit` fork hosts a single Literotica archive. Book covers are disabled by the
+shared `BOOK_COVERS_ENABLED` capability: catalog pages use text, imports skip
+embedded and folder cover extraction, and metadata refreshes do not fetch cover
+art. Legacy missing-cover triggers do not queue metadata work. Legacy image
+routes return no book artwork and cover edits are rejected.
+Existing cover files and database records are retained, not migrated or purged.
+Author portraits, account images, and images inside reader content are unchanged.
+
 ### Lit fork: library browsing
 
 The Lit library opens as a text list with at most 100 stories on screen. Previous

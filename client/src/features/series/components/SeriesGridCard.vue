@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -121,7 +122,7 @@ function handleOpen() {
     <div
       class="relative shrink-0 bg-linear-to-b from-surface-2 to-card px-2.5 pt-2 max-[519px]:flex max-[519px]:w-[136px] max-[519px]:flex-col max-[519px]:px-2 max-[519px]:py-2.5"
     >
-      <div class="cover-stack relative isolate w-full" style="aspect-ratio: 5 / 4">
+      <div v-if="BOOK_COVERS_ENABLED" class="cover-stack relative isolate w-full" style="aspect-ratio: 5 / 4">
         <span class="absolute inset-x-[22%] bottom-[3%] h-3 rounded-full bg-black/25 blur-xl" aria-hidden="true" />
 
         <div
@@ -200,6 +201,15 @@ function handleOpen() {
       class="flex min-w-0 flex-1 flex-col gap-0.5 border-t border-border px-3 pb-2.5 pt-2.5 max-[519px]:justify-center max-[519px]:border-l max-[519px]:border-t-0"
     >
       <h3 class="line-clamp-2 break-words text-[14.5px] font-semibold leading-snug tracking-[-0.014em] text-foreground">{{ series.name }}</h3>
+      <span
+        v-if="!BOOK_COVERS_ENABLED && countChip"
+        data-testid="series-card-count"
+        class="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground"
+        :title="countChip.title ?? undefined"
+      >
+        <Layers :size="11" />
+        {{ countChip.text }}
+      </span>
       <p v-if="authorLine" class="truncate text-[12.5px] text-muted-foreground">
         {{ extraAuthors > 0 ? t('series.authorsPlus', { authors: authorLine, count: extraAuthors }) : authorLine }}
       </p>

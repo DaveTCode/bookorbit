@@ -268,7 +268,7 @@ export class DashboardWidgetRepository {
       title: row.title,
       authors: authorsByBookId.get(row.bookId) ?? [],
       progress: row.progress ?? 0,
-      hasCover: row.coverSource != null,
+      hasCover: false,
       fileId: row.fileId ?? null,
       fileFormat: row.fileFormat ?? null,
       ...resolveResumeModes(filesByBookId.get(row.bookId) ?? [], row.primaryFileId, row.formatPriority as string[] | null),
@@ -471,7 +471,7 @@ export class DashboardWidgetRepository {
       note: row.note,
       bookTitle: row.bookTitle,
       bookId: row.bookId,
-      hasCover: row.coverSource != null,
+      hasCover: false,
       chapterTitle: row.chapterTitle,
       createdAt: row.createdAt.toISOString(),
     };
@@ -520,7 +520,7 @@ export class DashboardWidgetRepository {
       note: row.note,
       bookTitle: row.bookTitle,
       bookId: row.bookId,
-      hasCover: row.coverSource != null,
+      hasCover: false,
       chapterTitle: row.chapterTitle,
       createdAt: row.createdAt.toISOString(),
     }));
@@ -919,7 +919,7 @@ export class DashboardWidgetRepository {
       gems: rows.map((r) => ({
         bookId: r.bookId,
         title: r.title,
-        hasCover: r.coverSource != null,
+        hasCover: false,
         rating: r.rating!,
         waitingDays: Math.floor((today.getTime() - new Date(r.addedAt).getTime()) / (1000 * 60 * 60 * 24)),
         genre: r.genre,
@@ -1121,7 +1121,7 @@ export class DashboardWidgetRepository {
     return {
       bookId: row.bookId,
       title: row.title,
-      hasCover: row.coverSource != null,
+      hasCover: false,
       addedAt: row.addedAt.toISOString(),
       waitingDays: Math.floor((today.getTime() - new Date(row.addedAt).getTime()) / (1000 * 60 * 60 * 24)),
       pageCount: row.pageCount,

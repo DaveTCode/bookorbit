@@ -69,42 +69,6 @@ describe('SeriesGridCard', () => {
     expect(wrapper.emitted('open')).toEqual([[4]])
   })
 
-  describe('cover urls', () => {
-    function coverSrcs(wrapper: ReturnType<typeof mountCard>) {
-      return wrapper
-        .findAllComponents(BookCoverArtwork)
-        .map((cover) => cover.props('src'))
-        .sort()
-    }
-
-    it('requests each cover by the version the server names, so a changed cover is a new url', () => {
-      const wrapper = mountCard({ coverVersionByBookId: { 10: 'ebook:v2:-', 12: 'ebook:v1:-' } })
-
-      expect(coverSrcs(wrapper)).toEqual([
-        `/api/v1/books/10/thumbnail?t=${encodeURIComponent('ebook:v2:-')}`,
-        `/api/v1/books/12/thumbnail?t=${encodeURIComponent('ebook:v1:-')}`,
-      ])
-    })
-
-    it('requests a cover with no named version by its bare path, as a server without versions would leave it', () => {
-      const wrapper = mountCard({ coverVersionByBookId: { 10: 'ebook:v2:-' } })
-
-      expect(coverSrcs(wrapper)).toEqual([`/api/v1/books/10/thumbnail?t=${encodeURIComponent('ebook:v2:-')}`, '/api/v1/books/12/thumbnail'])
-    })
-
-    it('still draws the covers when the server names no versions at all', () => {
-      const wrapper = mountCard({ coverVersionByBookId: undefined })
-
-      expect(coverSrcs(wrapper)).toEqual(['/api/v1/books/10/thumbnail', '/api/v1/books/12/thumbnail'])
-    })
-
-    it('versions the covers named by coverBookIds when the volume ladder could not be drawn', () => {
-      const wrapper = mountCard({ volumes: [], coverBookIds: [31], coverVersionByBookId: { 31: 'ebook:v3:-' } })
-
-      expect(coverSrcs(wrapper)).toEqual([`/api/v1/books/31/thumbnail?t=${encodeURIComponent('ebook:v3:-')}`])
-    })
-  })
-
   describe('series units', () => {
     const manga: Partial<SeriesSummary> = {
       name: 'Harbor of Lanterns',
@@ -245,11 +209,11 @@ describe('SeriesGridCard for a magazine', () => {
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'magazine-detail', params: { seriesId: 4 } })
   })
 
-  it('leads the fan with the newest cover', () => {
-    const covers = mountCard(magazine).findAllComponents(BookCoverArtwork)
-    const front = covers.reduce((a, b) => (zIndex(b.element) > zIndex(a.element) ? b : a))
-
-    expect(String(front.props('src'))).toContain('/152/')
+  it('shows the newest issue in text without mounting the legacy cover fan', () => {
+    const wrapper = mountCard(magazine)
+    expect(wrapper.findAllComponents(BookCoverArtwork)).toHaveLength(0)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.text()).toContain('December 1930')
   })
 
   it('never calls a fully read magazine complete', () => {
@@ -266,11 +230,3 @@ describe('SeriesGridCard for a magazine', () => {
     expect(wrapper.text()).not.toMatch(/volume/i)
   })
 })
-
-function zIndex(element: Element): number {
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    const value = Number((node as HTMLElement).style.zIndex)
-    if (value) return value
-  }
-  return 0
-}
