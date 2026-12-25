@@ -29,7 +29,7 @@ function fakePage(overrides: Record<string, unknown> = {}) {
     filterRuleCount: 0,
     filter: undefined,
     selectionMode: false,
-    pager: { page: 0, hasNext: false, hasPrevious: false, next: vi.fn(), previous: vi.fn() },
+    pager: { page: 0, hasNext: false, hasPrevious: false, next: vi.fn<() => Promise<void>>(), previous: vi.fn<() => Promise<void>>() },
     getSelectionPayload: () => ({ bookIds: [] }),
     effectiveCollapseEnabled: false,
     tableRef: null,

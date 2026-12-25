@@ -340,7 +340,7 @@ function handleRowAuxClick(event: MouseEvent) {
         >{{ seriesLine }}</ActivateLink
       >
       <span v-else-if="seriesLine" class="text-xs text-muted-foreground truncate italic">{{ seriesLine }}</span>
-      <p v-if="description" class="mt-1 line-clamp-3 max-w-[86ch] text-sm leading-5 text-foreground/85 [overflow-wrap:anywhere] sm:line-clamp-2">
+      <p v-if="description" class="mt-1 line-clamp-3 max-w-[86ch] text-sm leading-5 text-foreground [overflow-wrap:anywhere] sm:line-clamp-2">
         {{ description }}
       </p>
       <div v-if="book.genres.length || book.tags.length" class="mt-1.5 flex flex-wrap items-center gap-1.5">

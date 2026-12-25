@@ -22,7 +22,7 @@ vi.mock('@/features/book/composables/useCawpileSetting', () => ({
 
 vi.mock('@/lib/api', () => ({ api: mocks.api }))
 vi.mock('./useActiveCustomFields', () => ({ useActiveCustomFields: () => ({ fields: { value: [] } }) }))
-vi.mock('./useRefreshOnBookChanges', () => ({ useRefreshOnBookChanges: vi.fn() }))
+vi.mock('./useRefreshOnBookChanges', () => ({ useRefreshOnBookChanges: vi.fn<typeof import('./useRefreshOnBookChanges').useRefreshOnBookChanges>() }))
 vi.mock('./useBookTableShell', async () => {
   const { computed, ref } = await import('vue')
   return {
