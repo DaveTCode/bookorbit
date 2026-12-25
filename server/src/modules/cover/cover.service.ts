@@ -4,13 +4,16 @@ import type { RequestUser } from '../../common/types/request-user';
 import { BookReadService } from '../book/book-read.service';
 import { LibraryService } from '../library/library.service';
 import type { BookCoverSource } from '../book-cover-store/book-cover-store.repository';
-import type { CoverSearchParams } from './providers/cover-provider';
+import type { CoverProviderKey, CoverSearchParams } from './providers/cover-provider';
 @Injectable()
 export class CoverService {
   constructor(
     private readonly bookReadService: BookReadService,
     private readonly libraryService: LibraryService,
   ) {}
+  listProviders(): Promise<CoverProviderKey[]> {
+    return Promise.resolve([]);
+  }
   searchCovers(
     _params: CoverSearchParams & {
       provider?: string;

@@ -4,6 +4,10 @@
 
 **2026-12-14:** manually integrate unreleased upstream `main` through `db95b854e2d430ec2ff020acc834b2b98193466f`. This is an operator-requested exception, not a change to the stable-release-only automation below. Preserve indexed title browsing, page-first taxonomy ranking, shared page-card assembly, exact/community ratings, Lit branding and builder-platform browser compilation. Upstream story-guide marks and cover versions are enriched in batches for the returned page; CAWPILE and community ratings remain separate filter and sort fields. The five incoming database migrations include magazine series-index replacements; review and back up the target database before a separately authorized deployment. This merge does not publish an image or migrate a running database.
 
+**2026-12-25:** manually integrate upstream `main` through `692ebcd0677545e86f9a0bdef05db8d91d550f13`, including `v3.13.0`. Keep the flat, cover-free library and taxonomy summaries. Ascending title pages now use the reader's natural title order and the matching indexed cursor. Changing the preference restarts browsing at the first page. The display title is not necessarily the title used for the cursor.
+
+Lit already shipped `0185_taxonomy_summaries`. The upstream migrations `0185` through `0192` follow it as `0186` through `0193`, with original SQL and timestamps. Preserve that lineage in future updates. The title-order migration builds stored keys and indexes across the catalog: before a separately authorized deployment, back up the database, allow for table rewrites and schedule downtime for writes. The stable-release automation policy is unchanged.
+
 ## Remotes and readiness
 
 In a new clone of `https://github.com/DaveTCode/bookorbit.git`, run:

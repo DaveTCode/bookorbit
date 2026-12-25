@@ -1,27 +1,21 @@
 import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import type { CurrentlyReadingWidgetData, HighlightOfTheDayWidgetData, LongWaitWidgetData, NeglectedGemsWidgetData } from '@bookorbit/types'
+import type { CurrentlyReadingWidgetData, HighlightOfTheDayWidgetData } from '@bookorbit/types'
 import en from '@/locales/en.json'
 import CurrentlyReadingWidget from '../CurrentlyReadingWidget.vue'
 import HighlightOfTheDayWidget from '../HighlightOfTheDayWidget.vue'
-import LongWaitWidget from '../LongWaitWidget.vue'
-import NeglectedGemsWidget from '../NeglectedGemsWidget.vue'
 
 const api = vi.hoisted(() => ({
   fetchCurrentlyReading: vi.fn<() => Promise<CurrentlyReadingWidgetData>>(),
   fetchHighlightOfTheDay: vi.fn<() => Promise<HighlightOfTheDayWidgetData | null>>(),
-  fetchNeglectedGems: vi.fn<() => Promise<NeglectedGemsWidgetData>>(),
-  fetchLongWait: vi.fn<() => Promise<LongWaitWidgetData | null>>(),
 }))
 
 vi.mock('@/features/dashboard/api/dashboard-widget.api', () => api)
-vi.mock('vue-router', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('vue-router')>()),
-  useRouter: () => ({ push: vi.fn<(...args: unknown[]) => void>() }),
-}))
-vi.mock('@/features/book/composables/useBookStatus', () => ({
-  useBookStatus: () => ({ setStatus: vi.fn<(bookId: number, status: string) => Promise<void>>() }),
-}))
+const fit = vi.hoisted(() => ({ fits: true }))
+vi.mock('@/features/dashboard/composables/useFitText', async () => {
+  const { ref } = await import('vue')
+  return { useFitText: () => ({ fits: ref(fit.fits) }) }
+})
 
 const stubs = {
   BookCoverSurface: { name: 'BookCoverSurface', template: '<div><slot /></div>' },
@@ -41,7 +35,7 @@ const HIGHLIGHT: HighlightOfTheDayWidgetData = {
 }
 
 describe('cover-free dashboard widgets', () => {
-  it('keeps the currently reading title without requesting its versioned cover', async () => {
+  it('shows the book being read without artwork or a background thumbnail', async () => {
     const data: CurrentlyReadingWidgetData = {
       books: [
         {
@@ -66,83 +60,28 @@ describe('cover-free dashboard widgets', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Saga')
-    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
+    expect(wrapper.find('img, [data-testid="artwork"]').exists()).toBe(false)
   })
 
-  it('keeps the highlight without requesting the versioned cover', async () => {
-    api.fetchHighlightOfTheDay.mockResolvedValue(HIGHLIGHT)
+  it.each(['ebook:v3:-', undefined])('keeps the highlight source without requesting cover version %s', async (coverVersion) => {
+    api.fetchHighlightOfTheDay.mockResolvedValue({ ...HIGHLIGHT, coverVersion })
 
     const wrapper = mount(HighlightOfTheDayWidget, { global: { stubs } })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('A quote')
-    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
-  })
-
-  it('keeps the neglected gem title without requesting its versioned cover', async () => {
-    const data: NeglectedGemsWidgetData = {
-      gems: [{ bookId: 2, title: 'Gem', hasCover: true, coverVersion: 'ebook:v2:-', rating: 5, waitingDays: 100, genre: null }],
-    }
-    api.fetchNeglectedGems.mockResolvedValue(data)
-
-    const wrapper = mount(NeglectedGemsWidget, { global: { stubs } })
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Gem')
-    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
-  })
-
-  it('keeps the long-wait title without requesting its versioned cover', async () => {
-    const data: LongWaitWidgetData = {
-      bookId: 4,
-      title: 'Old',
-      hasCover: true,
-      coverVersion: 'ebook:v4:-',
-      addedAt: '2024-01-01',
-      waitingDays: 120,
-      pageCount: 200,
-      genre: null,
-      fileId: 9,
-      fileFormat: 'epub',
-    }
-    api.fetchLongWait.mockResolvedValue(data)
-
-    const wrapper = mount(LongWaitWidget, { global: { stubs } })
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Old')
-    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
-  })
-
-  it('does not fall back to an unversioned cover', async () => {
-    api.fetchLongWait.mockResolvedValue({
-      bookId: 4,
-      title: 'Old',
-      hasCover: true,
-      addedAt: '2024-01-01',
-      waitingDays: 120,
-      pageCount: 200,
-      genre: null,
-      fileId: 9,
-      fileFormat: 'epub',
-    } satisfies LongWaitWidgetData)
-
-    const wrapper = mount(LongWaitWidget, { global: { stubs } })
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="artwork"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Dune')
+    expect(wrapper.find('img, [data-testid="artwork"]').exists()).toBe(false)
   })
 })
 
 describe('Highlight of the Day', () => {
-  it('previews the first 200 characters and opens the complete quote in a dismissible dialog', async () => {
-    const prefix = 'a'.repeat(199) + '📚'
-    const text = prefix + '\nThe rest of the quote.'
+  it('opens a quote too long for the card in a dismissible dialog', async () => {
+    const text = `${'A long passage. '.repeat(60)}The end.`
+    fit.fits = false
     api.fetchHighlightOfTheDay.mockResolvedValue({ ...HIGHLIGHT, text, annotationId: 19 })
     const wrapper = mount(HighlightOfTheDayWidget, { attachTo: document.body, global: { stubs } })
     try {
       await flushPromises()
-      expect(wrapper.get('blockquote').text()).toBe(`"${prefix}…"`)
       expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
         name: 'book-detail',
         params: { bookId: 3 },
@@ -150,7 +89,7 @@ describe('Highlight of the Day', () => {
       })
 
       const trigger = wrapper.get('button[aria-haspopup="dialog"]')
-      expect(trigger.text()).toBe(en.dashboard.widgets.highlightOfTheDay.readFull)
+      expect(trigger.attributes('aria-label')).toBe(en.dashboard.widgets.highlightOfTheDay.readFull)
       await trigger.trigger('click')
       await vi.waitFor(() => expect(document.querySelector('[role="dialog"] blockquote')?.textContent?.trim()).toBe(text))
       const dialog = document.querySelector('[role="dialog"]')!
@@ -160,25 +99,37 @@ describe('Highlight of the Day', () => {
       await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
       await vi.waitFor(() => expect(document.activeElement).toBe(trigger.element))
     } finally {
+      fit.fits = true
       wrapper.unmount()
     }
   })
 
-  it('renders a compact quote in full and links older responses to the Highlights tab', async () => {
-    const text = 'a'.repeat(200)
-    api.fetchHighlightOfTheDay.mockResolvedValue({ ...HIGHLIGHT, text })
+  it('shows a quote that fits in full, with no dialog, and links older responses to the Highlights tab', async () => {
+    api.fetchHighlightOfTheDay.mockResolvedValue(HIGHLIGHT)
     const wrapper = mount(HighlightOfTheDayWidget, { global: { stubs } })
-    try {
-      await flushPromises()
-      expect(wrapper.get('blockquote').text()).toBe(`"${text}"`)
-      expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(false)
-      expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
-        name: 'book-detail',
-        params: { bookId: 3 },
-        query: { tab: 'highlights', annotationId: undefined },
-      })
-    } finally {
-      wrapper.unmount()
-    }
+    await flushPromises()
+
+    expect(wrapper.get('blockquote').text()).toBe('A quote')
+    expect(wrapper.find('button[aria-haspopup="dialog"]').exists()).toBe(false)
+    expect(wrapper.find(`button[aria-label="${en.dashboard.widgets.highlightOfTheDay.another}"]`).exists()).toBe(false)
+    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({
+      name: 'book-detail',
+      params: { bookId: 3 },
+      query: { tab: 'highlights', annotationId: undefined },
+    })
+  })
+
+  it('goes round the other passages of the day on request', async () => {
+    api.fetchHighlightOfTheDay.mockResolvedValue({ ...HIGHLIGHT, others: [{ ...HIGHLIGHT, text: 'Another', bookTitle: 'Emma', bookId: 4 }] })
+    const wrapper = mount(HighlightOfTheDayWidget, { global: { stubs } })
+    await flushPromises()
+    const another = wrapper.get(`button[aria-label="${en.dashboard.widgets.highlightOfTheDay.another}"]`)
+
+    await another.trigger('click')
+    expect(wrapper.get('blockquote').text()).toBe('Another')
+    expect(wrapper.text()).toContain('Emma')
+
+    await another.trigger('click')
+    expect(wrapper.get('blockquote').text()).toBe('A quote')
   })
 })

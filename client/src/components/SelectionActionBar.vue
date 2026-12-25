@@ -30,6 +30,7 @@ import {
   Unlock,
   X,
 } from '@lucide/vue'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import IgnoreCacheCheckbox from '@/features/metadata-cache/components/IgnoreCacheCheckbox.vue'
 import type { IgnoreCacheOptions } from '@/features/metadata-cache/lib/metadata-cache'
@@ -85,6 +86,8 @@ const props = withDefaults(
     visible: boolean
     inCollection?: boolean
     allowGeneration?: boolean
+    allowSortTitleReset?: boolean
+    sortTitleResetCount?: number
     inFlight?: BulkRunInFlight | null
     // Selection is query-scoped (all matching across pages), so individual ids aren't enumerable.
     queryScoped?: boolean
@@ -114,6 +117,7 @@ const emit = defineEmits<{
   'open-generation': [kind: BookGenerationKind, event: Event]
   'refresh-metadata': [options: IgnoreCacheOptions]
   're-extract-cover': []
+  'reset-sort-titles': []
   'embed-audio-cover': []
   'set-status': [patch: BulkReadingStatePatch]
   'set-rating': [rating: number | null]
@@ -143,6 +147,7 @@ const exportMenuOpen = ref(false)
 const ratingMenuOpen = ref(false)
 const fieldMenuOpen = ref(false)
 const refreshConfirmOpen = ref(false)
+const resetSortTitlesOpen = ref(false)
 const refreshIgnoreCache = ref(false)
 const refreshConfirmButton = ref<HTMLButtonElement | null>(null)
 const embedConfirmOpen = ref(false)
@@ -330,6 +335,19 @@ function cancelRefreshMetadata() {
   refreshConfirmOpen.value = false
 }
 
+function openSortTitleReset() {
+  if (props.count > 0) resetSortTitlesOpen.value = true
+}
+
+function cancelSortTitleReset() {
+  resetSortTitlesOpen.value = false
+}
+
+function confirmSortTitleReset() {
+  cancelSortTitleReset()
+  if (props.count > 0 && canEditMetadata.value) emit('reset-sort-titles')
+}
+
 function onReExtractCover() {
   if (props.count === 0) return
   emit('re-extract-cover')
@@ -418,6 +436,7 @@ watch(
       exportMenuOpen.value = false
       ratingMenuOpen.value = false
       refreshConfirmOpen.value = false
+      resetSortTitlesOpen.value = false
       embedConfirmOpen.value = false
       readingStateOpen.value = false
       deleteInput.value = ''
@@ -646,6 +665,14 @@ watch(
                         <DropdownMenuItem data-testid="action-bulk-refresh-metadata" @click="onRefreshMetadata">
                           <RefreshCw :size="14" />
                           <span>{{ t('components.selectionActionBar.refreshMetadata') }}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          v-if="allowSortTitleReset && supportsFeature('title-sorting')"
+                          data-testid="action-bulk-reset-sort-titles"
+                          @click="openSortTitleReset"
+                        >
+                          <RefreshCw :size="14" />
+                          <span>{{ t('titleSorting.bulk.action') }}</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem v-if="BOOK_COVERS_ENABLED" data-testid="action-bulk-re-extract-cover" @click="onReExtractCover">
                           <ImageDown :size="14" />
@@ -928,5 +955,14 @@ watch(
     :book-count="count"
     @update:open="handleReadingStateOpenChange"
     @confirm="handleReadingStateConfirm"
+  />
+  <ConfirmDialog
+    :open="resetSortTitlesOpen && visible"
+    :title="t('titleSorting.bulk.action')"
+    :description="t(queryScoped ? 'titleSorting.bulk.confirmMatching' : 'titleSorting.bulk.confirmSelected', { count: sortTitleResetCount ?? count })"
+    :confirm-label="t('titleSorting.reset')"
+    :destructive="false"
+    @confirm="confirmSortTitleReset"
+    @cancel="cancelSortTitleReset"
   />
 </template>

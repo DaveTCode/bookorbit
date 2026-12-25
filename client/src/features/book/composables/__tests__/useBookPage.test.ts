@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookCard, BookQuery, BooksPage } from '@bookorbit/types'
 import { BOOK_PAGE_SIZE, useBookPage } from '../useBookPage'
+import { useTitleOrderPreference } from '@/composables/useTitleOrderPreference'
 
 const api = vi.hoisted(() => vi.fn<typeof import('@/lib/api').api>())
 vi.mock('@/lib/api', () => ({ api }))
@@ -52,6 +53,21 @@ describe('useBookPage', () => {
     await state.previous()
     expect(request(2).pagination.after).toBeNull()
     expect(state.booksProxy.value).toHaveLength(100)
+  })
+
+  it('discards the previous cursor after changing the reader title order', async () => {
+    respond([1], { title: 'First', id: 1 })
+    const { state } = setup()
+    await flushPromises()
+    respond([2])
+    await state.next()
+    api.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    respond([2], { title: 'Another', id: 2 })
+    await useTitleOrderPreference().setMode('original')
+    await flushPromises()
+    expect(request(3).pagination.after).toBeNull()
+    expect(state.page.value).toBe(0)
+    expect(state.hasPrevious.value).toBe(false)
   })
 
   it('keeps bounded legacy offset paging for a non-title sort', async () => {

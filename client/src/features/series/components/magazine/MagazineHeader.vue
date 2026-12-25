@@ -3,12 +3,13 @@ import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, Pencil } from '@lucide/vue'
-import type { BookCard, SeriesDetail, SeriesIssue } from '@bookorbit/types'
+import type { BookCard, SeriesDetail, SeriesIssue, UpdateSeriesSortNameResult } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import { issueCountText } from '../../lib/magazine-summary'
 import { partialPercent } from '../../lib/series-summary'
 import SeriesCompletionBar from '../SeriesCompletionBar.vue'
 import SeriesCoverFan from '../SeriesCoverFan.vue'
+import SeriesSortNameEditor from '../SeriesSortNameEditor.vue'
 import MagazineIssueTile from './MagazineIssueTile.vue'
 
 const props = defineProps<{
@@ -27,6 +28,7 @@ const emit = defineEmits<{
   'edit-dates': []
   'edit-metadata': []
   'open-issue': [issue: SeriesIssue]
+  'sort-name-saved': [result: UpdateSeriesSortNameResult]
 }>()
 
 const { t } = useI18n()
@@ -59,6 +61,10 @@ function handleEditMetadata() {
   emit('edit-metadata')
 }
 
+function handleSortNameSaved(result: UpdateSeriesSortNameResult) {
+  emit('sort-name-saved', result)
+}
+
 function handleOpenIssue(issue: SeriesIssue) {
   emit('open-issue', issue)
 }
@@ -75,6 +81,7 @@ function handleOpenIssue(issue: SeriesIssue) {
         <div class="flex flex-col gap-3 @min-[700px]:flex-row @min-[700px]:flex-wrap @min-[700px]:items-start @min-[700px]:justify-between">
           <div class="min-w-0 @min-[700px]:flex-[1_1_200px]">
             <h1 class="text-xl font-bold wrap-anywhere text-foreground">{{ info.name }}</h1>
+            <SeriesSortNameEditor :info="info" @saved="handleSortNameSaved" />
             <p class="mt-2 text-sm text-muted-foreground" data-testid="magazine-count">{{ countLine }}</p>
           </div>
 

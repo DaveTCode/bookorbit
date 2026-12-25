@@ -41,7 +41,7 @@ describe('LegalNotices', () => {
     await nextTick()
 
     const links = wrapper.findAll('a')
-    expect(wrapper.text()).toContain('This is a modified version of BookOrbit and is not an official BookOrbit release. (2026-12-13)')
+    expect(wrapper.text()).toContain('This is a modified version of BookOrbit and is not an official BookOrbit release. (2026-12-25)')
     expect(links.map((link) => link.attributes('href'))).toEqual([
       'https://github.com/bookorbit/bookorbit',
       `https://github.com/DaveTCode/bookorbit/archive/${revision}.tar.gz`,

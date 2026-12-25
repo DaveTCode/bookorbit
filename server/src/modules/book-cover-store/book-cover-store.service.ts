@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { BookCard, BookCoverSlot, CoverAspectRatio, CoverMedia, CoverMedium } from '@bookorbit/types';
+import type { BookCard, BookCoverSlot, ConcreteBookMediaKind, CoverAspectRatio, CoverMedia, CoverMedium } from '@bookorbit/types';
 import type {
   BookCoverContext,
   BookCoverFaceRow,
@@ -9,6 +9,7 @@ import type {
   BookCoverSources,
 } from './book-cover-store.repository';
 export type CoverVariant = 'cover' | 'display' | 'thumbnail';
+export type CoverReadOptions = { medium?: CoverMedium; strict?: boolean; preferredMediaKind?: ConcreteBookMediaKind };
 type SaveOptions = {
   origin: BookCoverOrigin;
   overwrite?: boolean;
@@ -40,14 +41,7 @@ export function pickCoverVersions(bookIds: readonly number[], versions: Readonly
 // Keep older callers compatible without opening files, querying slots or altering retained artwork.
 @Injectable()
 export class BookCoverStore {
-  resolve(
-    _bookId: number,
-    _options: {
-      medium?: CoverMedium;
-      variant: CoverVariant;
-      strict?: boolean;
-    },
-  ): Promise<string | null> {
+  resolve(_bookId: number, _options: CoverReadOptions & { variant: CoverVariant }): Promise<string | null> {
     void _options;
     return Promise.resolve(null);
   }

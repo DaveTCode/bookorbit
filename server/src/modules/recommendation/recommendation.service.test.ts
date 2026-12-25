@@ -33,6 +33,7 @@ function makeService() {
     findAuthorBooks: vi.fn(),
   };
   const bookRepo = {
+    resolveTitleOrder: vi.fn().mockResolvedValue('library'),
     findLibraryIdByBookId: vi.fn(),
     findRecommendationTitlesByBookIds: vi.fn(),
   };
@@ -471,7 +472,7 @@ describe('RecommendationService', () => {
         42,
         [5, 6],
         EMPTY_CONTENT_FILTER_RULES,
-        { userId: expect.any(Number), openBookId: 2 },
+        { userId: expect.any(Number), openBookId: 2, titleOrder: 'library' },
         undefined,
       );
     });
@@ -584,7 +585,11 @@ describe('RecommendationService', () => {
           readStatus: null,
         },
       ]);
-      expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], EMPTY_CONTENT_FILTER_RULES, { userId: expect.any(Number), openBookId: 1 });
+      expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], EMPTY_CONTENT_FILTER_RULES, {
+        userId: expect.any(Number),
+        openBookId: 1,
+        titleOrder: 'library',
+      });
     });
 
     it("attaches the requesting user's read status to each book", async () => {
@@ -704,7 +709,7 @@ describe('RecommendationService', () => {
 
       await service.getSeriesBooks(1, user);
 
-      expect(recRepo.findSeriesBooks).toHaveBeenCalledWith(17, [5], filters, { userId: user.id, openBookId: 1 }, undefined);
+      expect(recRepo.findSeriesBooks).toHaveBeenCalledWith(17, [5], filters, { userId: user.id, openBookId: 1, titleOrder: 'library' }, undefined);
     });
 
     it('passes undefined to findSeriesBooks for superuser', async () => {
@@ -719,7 +724,7 @@ describe('RecommendationService', () => {
 
       await service.getSeriesBooks(1, user);
 
-      expect(recRepo.findSeriesBooks).toHaveBeenCalledWith(17, [5], undefined, { userId: user.id, openBookId: 1 }, undefined);
+      expect(recRepo.findSeriesBooks).toHaveBeenCalledWith(17, [5], undefined, { userId: user.id, openBookId: 1, titleOrder: 'library' }, undefined);
     });
 
     it('passes contentFilters to findAuthorBooks for non-superuser', async () => {
@@ -733,7 +738,7 @@ describe('RecommendationService', () => {
 
       await service.getAuthorBooks(1, user);
 
-      expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], filters, { userId: user.id, openBookId: 1 });
+      expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], filters, { userId: user.id, openBookId: 1, titleOrder: 'library' });
     });
 
     it('passes undefined to findAuthorBooks for superuser', async () => {
@@ -747,7 +752,7 @@ describe('RecommendationService', () => {
 
       await service.getAuthorBooks(1, user);
 
-      expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], undefined, { userId: user.id, openBookId: 1 });
+      expect(recRepo.findAuthorBooks).toHaveBeenCalledWith(1, [5], undefined, { userId: user.id, openBookId: 1, titleOrder: 'library' });
     });
   });
 });

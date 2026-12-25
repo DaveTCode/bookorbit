@@ -43,7 +43,7 @@ const ADDITIONAL_TERMS_URL = `${PROJECT_URL}/blob/main/ADDITIONAL_TERMS.md`
         </div>
 
         <div class="mt-6 space-y-4 text-sm">
-          <p class="font-semibold text-foreground">This is a modified version of BookOrbit and is not an official BookOrbit release. (2026-12-13)</p>
+          <p class="font-semibold text-foreground">This is a modified version of BookOrbit and is not an official BookOrbit release. (2026-12-25)</p>
           <a
             :href="PROJECT_URL"
             target="_blank"

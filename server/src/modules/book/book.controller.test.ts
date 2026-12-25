@@ -14,6 +14,7 @@ import { BulkRunHandlerRegistry } from '../bulk-runs/bulk-run-handler.registry';
 import { BulkRunStreams } from '../bulk-runs/bulk-run-streams.service';
 import { BulkRunsService } from '../bulk-runs/bulk-runs.service';
 import { BookEmbedAudioCoverBulkHandler, BookReExtractCoverBulkHandler, BookRefreshMetadataBulkHandler } from './book-bulk-run-handlers';
+import { BookResetSortTitleBulkHandler } from './book-sort-title-bulk-handler';
 import { BookController } from './book.controller';
 import { FASTIFY_ROUTE_CONFIG_METADATA } from '@nestjs/platform-fastify/constants.js';
 import { EMPTY_CONTENT_FILTER_RULES } from '@bookorbit/types';
@@ -485,6 +486,13 @@ describe('BookController', () => {
       one: 'Bulk refreshed metadata for 1 book',
       many: 'Bulk refreshed metadata for 3 books',
     },
+    {
+      method: 'bulkResetSortTitle' as const,
+      kind: 'book-reset-sort-title',
+      action: AuditAction.BookBulkResetSortTitle,
+      one: 'Bulk reset sort titles for 1 book',
+      many: 'Bulk reset sort titles for 3 books',
+    },
   ])('starts a $kind bulk run on the resolved selection and audits the resolved count', async ({ method, kind, action, one, many }) => {
     const { controller, bookService, bulkRuns } = makeController();
     const { reply } = makeReply();
@@ -540,7 +548,7 @@ describe('BookController', () => {
     expect(bulkRuns.startAndStream).not.toHaveBeenCalled();
   });
 
-  it.each(['bulkRefreshMetadata', 'bulkReExtractCover', 'bulkEmbedAudioCover'] as const)(
+  it.each(['bulkRefreshMetadata', 'bulkReExtractCover', 'bulkEmbedAudioCover', 'bulkResetSortTitle'] as const)(
     'rejects an unauthorized %s selection before starting SSE',
     async (method) => {
       const { controller, bookService, bulkRuns } = makeController();
@@ -565,6 +573,7 @@ describe('BookController', () => {
       for (const Handler of [BookRefreshMetadataBulkHandler, BookReExtractCoverBulkHandler, BookEmbedAudioCoverBulkHandler]) {
         new Handler(registry, bookService as never).onModuleInit();
       }
+      new BookResetSortTitleBulkHandler(registry, {} as never, { notify: vi.fn() } as never).onModuleInit();
       // Mirrors the repository's atomic check: no row once the account holds `max` unfinished runs.
       const repo = {
         insertWithinLimit: vi.fn((_values: unknown, max: number) => Promise.resolve(unfinished >= max ? null : { id: 'run-1' })),
@@ -582,36 +591,39 @@ describe('BookController', () => {
       return { controller, bookService, repo };
     }
 
-    it.each([{ method: 'bulkRefreshMetadata' as const, done: { done: true, processed: 0, failed: 0 } }])(
-      'answers an empty $method selection with the empty done event and creates no run',
-      async ({ method, done }) => {
-        const { controller, bookService, repo } = makeStreamingController();
+    it.each([
+      { method: 'bulkRefreshMetadata' as const, done: { done: true, processed: 0, failed: 0 } },
+      { method: 'bulkResetSortTitle' as const, done: { done: true, processed: 0, reset: 0, unchanged: 0, failed: 0 } },
+    ])('answers an empty $method selection with the empty done event and creates no run', async ({ method, done }) => {
+      const { controller, bookService, repo } = makeStreamingController();
+      const { reply, raw } = makeReply();
+      bookService.resolveSelectionToIds.mockResolvedValue([]);
+
+      await controller[method]({ query: {} } as never, makeUser(), reply);
+
+      expect(raw.writeHead).toHaveBeenCalledWith(200, expect.objectContaining({ 'Content-Type': 'text/event-stream' }));
+      expect(raw.write).toHaveBeenCalledOnce();
+      expect(raw.write).toHaveBeenCalledWith(`data: ${JSON.stringify(done)}\n\n`);
+      expect(raw.end).toHaveBeenCalled();
+      expect(repo.insertWithinLimit).not.toHaveBeenCalled();
+    });
+
+    it.each(['bulkRefreshMetadata', 'bulkResetSortTitle'] as const)(
+      'answers %s with 429 before the stream when ten runs are unfinished',
+      async (method) => {
+        const { controller, repo } = makeStreamingController(BULK_RUN_MAX_UNFINISHED);
         const { reply, raw } = makeReply();
-        bookService.resolveSelectionToIds.mockResolvedValue([]);
 
-        await controller[method]({ query: {} } as never, makeUser(), reply);
+        const result = controller[method]({ bookIds: [9] }, makeUser(), reply);
 
-        expect(raw.writeHead).toHaveBeenCalledWith(200, expect.objectContaining({ 'Content-Type': 'text/event-stream' }));
-        expect(raw.write).toHaveBeenCalledOnce();
-        expect(raw.write).toHaveBeenCalledWith(`data: ${JSON.stringify(done)}\n\n`);
-        expect(raw.end).toHaveBeenCalled();
-        expect(repo.insertWithinLimit).not.toHaveBeenCalled();
+        await expect(result).rejects.toBeInstanceOf(HttpException);
+        await expect(result).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
+        expect(repo.insertWithinLimit).toHaveBeenCalledOnce();
+        await expect(repo.insertWithinLimit.mock.results[0]!.value).resolves.toBeNull();
+        expect(raw.writeHead).not.toHaveBeenCalled();
+        expect(raw.write).not.toHaveBeenCalled();
       },
     );
-
-    it.each(['bulkRefreshMetadata'] as const)('answers %s with 429 before the stream when ten runs are unfinished', async (method) => {
-      const { controller, repo } = makeStreamingController(BULK_RUN_MAX_UNFINISHED);
-      const { reply, raw } = makeReply();
-
-      const result = controller[method]({ bookIds: [9] }, makeUser(), reply);
-
-      await expect(result).rejects.toBeInstanceOf(HttpException);
-      await expect(result).rejects.toMatchObject({ status: HttpStatus.TOO_MANY_REQUESTS });
-      expect(repo.insertWithinLimit).toHaveBeenCalledOnce();
-      await expect(repo.insertWithinLimit.mock.results[0]!.value).resolves.toBeNull();
-      expect(raw.writeHead).not.toHaveBeenCalled();
-      expect(raw.write).not.toHaveBeenCalled();
-    });
   });
 
   it('embeds the audiobook cover of one book for the calling user', async () => {
@@ -953,7 +965,8 @@ describe('BookController', () => {
     bookService.getThumbnailPath.mockResolvedValue('/tmp/thumb.jpg');
     mockStat.mockResolvedValue({ mtimeMs: 1000 } as never);
 
-    await controller.getThumbnail(7, makeUser(), reply, { t: '1234567890' }, undefined);
+    await controller.getThumbnail(7, makeUser(), reply, { t: '1234567890', preferredMediaKind: 'audiobook' }, undefined);
+    expect(bookService.getThumbnailPath).toHaveBeenCalledWith(7, expect.anything(), expect.objectContaining({ preferredMediaKind: 'audiobook' }));
     expect(headers['Cache-Control']).toBe('public, max-age=31536000, immutable');
   });
 
@@ -1197,7 +1210,7 @@ describe('BookController', () => {
     expect(deleteAudit.getResourceId({}, bulkDeletion)).toBeUndefined();
     expect(deleteAudit.getMeta({}, bulkDeletion)).toEqual(bulkDeletion);
     // The bulk run routes audit once the selection is resolved, so a query selection logs its real count.
-    for (const method of ['bulkRefreshMetadata', 'bulkReExtractCover', 'bulkEmbedAudioCover'] as const) {
+    for (const method of ['bulkRefreshMetadata', 'bulkReExtractCover', 'bulkEmbedAudioCover', 'bulkResetSortTitle'] as const) {
       expect(Reflect.getMetadata(AUDITABLE_KEY, BookController.prototype[method])).toBeUndefined();
     }
     expect(embedAudit.getResourceId({ params: { id: '42' } })).toBe(42);
@@ -1208,6 +1221,7 @@ describe('BookController', () => {
     expect(updateAddedAtAudit.getResourceId({ params: { id: '44' } })).toBe(44);
     expect(updateAddedAtAudit.description({ params: { id: '44' } })).toBe('Updated added date for book #44');
     expect(Reflect.getMetadata(PERMISSION_KEY, BookController.prototype.updateAddedAt)).toBe(Permission.LibraryEditMetadata);
+    expect(Reflect.getMetadata(PERMISSION_KEY, BookController.prototype.bulkResetSortTitle)).toBe(Permission.LibraryEditMetadata);
     expect(updateMetadataAndLocksAudit.getResourceId({ params: { id: '44' } })).toBe(44);
     expect(updateMetadataAndLocksAudit.description({ params: { id: '44' } })).toBe('Updated metadata and locks for book #44');
     expect(updateLocksAudit.getResourceId({ params: { id: '44' } })).toBe(44);
@@ -1225,6 +1239,7 @@ describe('BookController', () => {
       BookController.prototype.bulkRefreshMetadata,
       BookController.prototype.bulkReExtractCover,
       BookController.prototype.bulkEmbedAudioCover,
+      BookController.prototype.bulkResetSortTitle,
       BookController.prototype.bulkSetStatus,
       BookController.prototype.bulkSetRating,
       BookController.prototype.bulkSetMetadata,

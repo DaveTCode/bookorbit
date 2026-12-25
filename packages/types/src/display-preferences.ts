@@ -50,6 +50,9 @@ export type SeriesCardCoverMode = (typeof SERIES_CARD_COVER_MODES)[number];
 export const CARD_INFO_MODES = ["hover-overlay", "below-cover", "off"] as const;
 export type CardInfoMode = (typeof CARD_INFO_MODES)[number];
 
+export const BOOK_CARD_PRIMARY_ACTIONS = ["read", "peek"] as const;
+export type BookCardPrimaryAction = (typeof BOOK_CARD_PRIMARY_ACTIONS)[number];
+
 export const BOOK_THUMBNAIL_CLICK_ACTION = ["reader", "details"] as const;
 export type BookThumbnailClickAction = (typeof BOOK_THUMBNAIL_CLICK_ACTION)[number];
 
@@ -95,6 +98,7 @@ export interface DisplayPreferences {
   gridCardPrimaryLabel: GridCardLabelField;
   gridCardSecondaryLabel: GridCardLabelField;
   cardInfoMode: CardInfoMode;
+  bookCardPrimaryAction?: BookCardPrimaryAction;
   /**
    * @deprecated A card click always opens the book's details; reading has its own button on the card.
    * Still accepted so preferences saved by older clients validate. Clients no longer send or read it.

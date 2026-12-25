@@ -1,5 +1,5 @@
 import { computed, ref, shallowReactive, toRaw, toValue, type MaybeRefOrGetter } from 'vue'
-import { BOOK_COVERS_ENABLED, isKnownMetadataProviderKey } from '@bookorbit/types'
+import { BOOK_COVERS_ENABLED, isKnownMetadataProviderKey, MAX_EXTERNAL_PROVIDER_LINK_LENGTH } from '@bookorbit/types'
 import type {
   BookCommunityRating,
   BookMetadataLockField,
@@ -670,7 +670,11 @@ export function useMetadataDiff(input: MetadataDiffInput) {
       }
       if (!idField && !isKnownMetadataProviderKey(candidate.provider)) {
         formPatch.externalProviderIds = { ...formPatch.externalProviderIds, [candidate.provider]: candidate.providerId }
-        if (candidate.sourceUrl) formPatch.externalProviderLinks = { ...formPatch.externalProviderLinks, [candidate.provider]: candidate.sourceUrl }
+        if (candidate.sourceUrl && candidate.sourceUrl.length <= MAX_EXTERNAL_PROVIDER_LINK_LENGTH) {
+          formPatch.externalProviderLinks = { ...formPatch.externalProviderLinks, [candidate.provider]: candidate.sourceUrl }
+        } else {
+          delete formPatch.externalProviderLinks?.[candidate.provider]
+        }
       }
       if (
         candidate.provider === 'hardcover' &&

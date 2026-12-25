@@ -10,6 +10,7 @@ import {
   type SortSpec,
 } from '@bookorbit/types'
 import { api } from '@/lib/api'
+import { titleOrderEpoch } from '@/composables/useTitleOrderPreference'
 import { useBookProgressRefresh } from './useBookProgressRefresh'
 import { DEFAULT_SORT, copySort } from '../lib/sort-defaults'
 
@@ -129,7 +130,7 @@ export function useBookPage(options: { endpoint: Ref<string | null>; q: Ref<stri
     },
   })
 
-  watch(() => `${options.endpoint.value ?? ''}|${JSON.stringify(query.value)}`, reset, { immediate: true })
+  watch([options.endpoint, () => JSON.stringify(query.value), titleOrderEpoch], reset, { immediate: true })
   useBookProgressRefresh(reset)
   onScopeDispose(() => {
     generation++

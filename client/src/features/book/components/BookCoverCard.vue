@@ -7,6 +7,9 @@ import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vu
 import BookCardLabel from './BookCardLabel.vue'
 import CommunityRatingBadge from './CommunityRatingBadge.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '../lib/book-formats'
+import { peekableFiles, peekLocation } from '../lib/peek-files'
+import BookPeekMenuItem from './BookPeekMenuItem.vue'
+import UpNextMenuItem from '@/features/audio-player/components/UpNextMenuItem.vue'
 import { cardMediaView } from '../lib/card-media'
 import { cardEditionCount } from '../lib/book-editions'
 import { readStatusLabel } from '../lib/read-status-label'
@@ -18,8 +21,8 @@ import {
   BookText,
   Check,
   Download,
-  ExternalLink,
   Eye,
+  ExternalLink,
   FolderInput,
   FolderPlus,
   FolderCog,
@@ -90,6 +93,8 @@ const props = defineProps<{
   mediaKind?: ConcreteBookMediaKind | null
   /** The grid names the book itself in the `caption` slot, as a magazine does with its issues, so the series position stays off the cover. */
   ownCaption?: boolean
+  /** Leaves the cover bare at rest but for its progress: the badges a person turned on wait for the hover panel. */
+  quiet?: boolean
 }>()
 
 defineSlots<{
@@ -122,6 +127,7 @@ const primaryFile = computed(() => {
   const fileOfKind = kind ? openableFiles.value.find((f) => getBookMediaKind(f.format) === kind) : undefined
   return fileOfKind ?? openableFiles.value.find((f) => f.role === 'primary') ?? openableFiles.value[0] ?? null
 })
+const peekFiles = computed(() => peekableFiles(openableFiles.value))
 const primaryDownloadFile = computed(() => downloadableFiles.value[0] ?? null)
 const mediaProfile = computed(() => getBookMediaProfile(formatEntries.value.flatMap((entry) => entry.files)))
 const formatOverlayKey = computed(() => {
@@ -200,7 +206,16 @@ function openSendDialog() {
   showSendDialog.value = true
 }
 
-const { cardOverlays, formatBadgeStyle, bookCoverDisplayMode, gridCardPrimaryLabel, gridCardSecondaryLabel, cardInfoMode } = useDisplaySettings()
+const {
+  cardOverlays: chosenOverlays,
+  formatBadgeStyle,
+  bookCoverDisplayMode,
+  gridCardPrimaryLabel,
+  gridCardSecondaryLabel,
+  cardInfoMode,
+  bookCardPrimaryAction,
+} = useDisplaySettings()
+const cardOverlays = computed(() => (props.quiet ? chosenOverlays.value.filter((overlay) => overlay === 'progress-bar') : chosenOverlays.value))
 const injectedCoverAspectRatio = inject(COVER_ASPECT_RATIO_KEY, ref(DEFAULT_COVER_ASPECT_RATIO))
 const effectiveCoverAspectRatio = computed<CoverAspectRatio>(
   () => props.coverAspectRatio ?? mediaView.value?.coverAspectRatio ?? props.book.coverAspectRatio ?? injectedCoverAspectRatio.value,
@@ -210,6 +225,7 @@ const showSendDialog = ref(false)
 const hasProgress = computed(() => props.book.readingProgress != null && props.book.readingProgress > 0)
 const showProgressBar = computed(() => cardOverlays.value.includes('progress-bar') && hasProgress.value)
 const showFormatOverlay = computed(() => cardOverlays.value.includes('format') && hasFormatBadges.value)
+const showPanelFormats = computed(() => chosenOverlays.value.includes('format') && hasFormatBadges.value)
 const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && props.book.rating != null)
 const showCommunityRating = computed(() => cardOverlays.value.includes('community-rating') && props.book.communityRating != null)
 /** Only where the server says the book has a guide, and the person turned the mark on: it is off by default. */
@@ -229,7 +245,7 @@ const seriesPositionLabel = computed(() => {
 /** Other editions this viewer can see stand behind the card; the pill says how many in all. */
 const editionCount = computed(() => cardEditionCount(props.book))
 const menuLabel = computed(() => t('book.card.moreActions', { title: props.book.title?.trim() || t('book.untitled') }))
-const showEditionsPill = computed(() => editionCount.value > 0 && !props.selectionMode && !isMissing.value)
+const showEditionsPill = computed(() => !props.quiet && editionCount.value > 0 && !props.selectionMode && !isMissing.value)
 
 const ratingColor = computed(() => {
   const r = Math.round(props.book.rating ?? 0)
@@ -281,21 +297,16 @@ const seriesPageLocation = computed<RouteLocationRaw | null>(() =>
   props.book.seriesId == null ? null : seriesLocation(props.book.seriesId, bookSeriesKind(props.book), { from: route.fullPath }),
 )
 
-function readerLocation(file: BookFileRef, mode?: 'peek'): RouteLocationRaw {
+function readerLocation(file: BookFileRef): RouteLocationRaw {
   return {
     name: 'reader',
     params: { bookId: props.book.id, fileId: file.id },
-    query: mode === 'peek' ? { format: file.format ?? 'epub', mode } : { format: file.format ?? 'epub' },
+    query: { format: file.format ?? 'epub' },
   }
 }
 
-function openFile(file: BookFileRef, mode?: 'peek') {
-  router.push(readerLocation(file, mode))
-}
-
-function peekPrimaryFile() {
-  if (!primaryFile.value || isMissing.value) return
-  openFile(primaryFile.value, 'peek')
+function openFile(file: BookFileRef) {
+  router.push(readerLocation(file))
 }
 
 function openBookDetails() {
@@ -539,15 +550,20 @@ async function handleSetStatus(status: ReadStatus) {
   }
 }
 
-const canOpenPrimaryFile = computed(() => primaryFile.value != null && !isMissing.value)
+const dockFile = computed(() => (isMissing.value ? null : primaryFile.value))
 const isUnderway = computed(() => {
   const progress = props.book.readingProgress
   return progress != null && progress > 0 && progress < 100 && localReadStatus.value !== 'read'
 })
 
 const dockAction = computed<CardDockAction>(() => {
-  if (!canOpenPrimaryFile.value) {
+  if (!dockFile.value) {
     return { icon: BookText, label: t('book.actions.details'), ariaLabel: t('book.actions.bookDetails'), progress: null, progressLabel: null }
+  }
+  const progress = isUnderway.value ? props.book.readingProgress! : null
+  const progressLabel = progress === null ? null : formatPercent(progress / 100)
+  if (bookCardPrimaryAction.value === 'peek') {
+    return { icon: Eye, label: t('book.actions.peek'), ariaLabel: t('book.actions.peekHint'), progress, progressLabel }
   }
   const icon = isAudiobook.value ? Play : BookOpen
   if (localReadStatus.value === 'read') {
@@ -555,8 +571,6 @@ const dockAction = computed<CardDockAction>(() => {
       ? { icon, label: t('book.actions.listen'), ariaLabel: t('book.card.dock.listenAgain'), progress: null, progressLabel: null }
       : { icon, label: t('book.actions.read'), ariaLabel: t('book.card.dock.readAgain'), progress: null, progressLabel: null }
   }
-  const progress = isUnderway.value ? props.book.readingProgress! : null
-  const progressLabel = progress === null ? null : formatPercent(progress / 100)
   if (isAudiobook.value) {
     return progress === null
       ? { icon, label: t('book.actions.listen'), ariaLabel: t('book.actions.startListening'), progress, progressLabel }
@@ -568,10 +582,10 @@ const dockAction = computed<CardDockAction>(() => {
 })
 
 function handleDockPrimary(event: MouseEvent) {
-  const file = canOpenPrimaryFile.value ? primaryFile.value : null
-  if (openInNewTabIfRequested(event, file ? readerLocation(file) : detailsLocation.value)) return
-  if (file) openFile(file)
-  else openBookDetails()
+  const file = dockFile.value
+  const location = file ? (bookCardPrimaryAction.value === 'peek' ? peekLocation(props.book.id, file) : readerLocation(file)) : detailsLocation.value
+  if (openInNewTabIfRequested(event, location)) return
+  void router.push(location)
 }
 
 function resolveBookLabel(field: GridCardLabelField): string | null {
@@ -813,7 +827,7 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               :action="dockAction"
               :own-keys="ownFormatKeys"
               :linked="book.linked"
-              :show-formats="showFormatOverlay"
+              :show-formats="showPanelFormats"
               :title="showHoverTitle ? (book.title ?? '-') : null"
               :author="authorLine"
               :show-menu="!showBelowCoverLabelArea"
@@ -840,13 +854,10 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                           >{{ t('book.file.primary') }}</span
                         >
                       </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem @click="peekPrimaryFile">
-                        <Eye class="size-4 mr-2" />
-                        {{ t('book.actions.peek') }}
-                      </DropdownMenuItem>
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
+                  <BookPeekMenuItem v-if="!isMissing" :book-id="book.id" :files="peekFiles" />
+                  <UpNextMenuItem v-if="!isMissing" :book-id="book.id" :files="openableFiles" />
 
                   <DropdownMenuItem
                     v-if="hasPermission('library_download') && downloadableFiles.length === 1 && primaryDownloadFile"
@@ -1013,13 +1024,10 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
                     >{{ t('book.file.primary') }}</span
                   >
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="peekPrimaryFile">
-                  <Eye class="size-4 mr-2" />
-                  {{ t('book.actions.peek') }}
-                </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <BookPeekMenuItem v-if="!isMissing" :book-id="book.id" :files="peekFiles" />
+            <UpNextMenuItem v-if="!isMissing" :book-id="book.id" :files="openableFiles" />
 
             <DropdownMenuItem
               v-if="hasPermission('library_download') && downloadableFiles.length === 1 && primaryDownloadFile"

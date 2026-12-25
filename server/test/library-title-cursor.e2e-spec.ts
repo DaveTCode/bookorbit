@@ -20,7 +20,12 @@ const SCENARIO_TIMEOUT_MS = 60_000;
 let inoSequence = 970_000;
 
 /** `title: undefined` seeds a book with no metadata row at all. */
-async function seedBook(ctx: AuthorizationMatrixE2EContext, library: CreatedLibrary, title: string | null | undefined): Promise<number> {
+async function seedBook(
+  ctx: AuthorizationMatrixE2EContext,
+  library: CreatedLibrary,
+  title: string | null | undefined,
+  sortTitle?: string,
+): Promise<number> {
   const slug = `cursor-${randomUUID()}`;
   const [book] = await ctx.db
     .insert(schema.books)
@@ -32,7 +37,8 @@ async function seedBook(ctx: AuthorizationMatrixE2EContext, library: CreatedLibr
     })
     .returning({ id: schema.books.id });
   const bookId = book!.id;
-  if (title !== undefined) await ctx.db.insert(schema.bookMetadata).values({ bookId, title });
+  if (title !== undefined)
+    await ctx.db.insert(schema.bookMetadata).values({ bookId, title, sortTitle, sortTitleSource: sortTitle ? 'manual' : 'auto' });
 
   inoSequence += 1;
   await ctx.db.insert(schema.bookFiles).values({
@@ -58,10 +64,10 @@ describe('Library title cursor browsing (e2e)', { timeout: SCENARIO_TIMEOUT_MS }
   let library!: CreatedLibrary;
   let expectedOrder!: number[];
 
-  async function fetchPage(size: number, after: BookTitleCursor | null) {
+  async function fetchPage(size: number, after: BookTitleCursor | null, source = library) {
     const response = await ctx.app.inject({
       method: 'POST',
-      url: `/api/v1/libraries/${library.libraryId}/books`,
+      url: `/api/v1/libraries/${source.libraryId}/books`,
       headers: authHeader(reader.accessToken),
       payload: { sort: [], pagination: { page: 0, size, after } },
     });
@@ -120,5 +126,19 @@ describe('Library title cursor browsing (e2e)', { timeout: SCENARIO_TIMEOUT_MS }
     const fromLastTitled = await fetchPage(10, { title: 'Zed', id: zed! });
     expect(fromLastTitled.items.map((item) => item.id)).toEqual(expectedOrder.slice(5));
     expect(fromLastTitled.nextCursor).toBeNull();
+  });
+
+  it('seeks from the sort title in library order without changing the displayed title', async () => {
+    const source = await createLibraryWithFolder(ctx, { name: `cursor-sort-${randomUUID()}` });
+    await grantLibraryAccess(ctx, reader.userId, source.libraryId);
+    const ten = await seedBook(ctx, source, 'Part 10');
+    const two = await seedBook(ctx, source, 'The second story', 'Part 2');
+    const last = await seedBook(ctx, source, 'Zed');
+    const first = await fetchPage(1, null, source);
+    expect(first.items).toMatchObject([{ id: two, title: 'The second story' }]);
+    expect(first.nextCursor).toEqual({ id: two, title: 'Part 2' });
+    const remaining = await fetchPage(2, first.nextCursor!, source);
+    expect(remaining.items.map((item) => item.id)).toEqual([ten, last]);
+    expect(remaining.nextCursor).toBeNull();
   });
 });

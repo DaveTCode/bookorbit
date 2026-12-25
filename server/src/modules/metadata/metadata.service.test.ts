@@ -77,7 +77,10 @@ vi.mock('./extractors/audio.extractor', () => ({
   probeAudioChapters: vi.fn().mockImplementation(() => Promise.resolve({ chapters: [], durationMs: null })),
 }));
 
+vi.mock('undici', async (importOriginal) => ({ ...(await importOriginal<typeof import('undici')>()), fetch: vi.fn() }));
+
 import { readIssuePath } from '@bookorbit/types';
+import { fetch as undiciFetch } from 'undici';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { readFile, stat } from 'fs/promises';
 import { Logger } from '@nestjs/common';
@@ -1073,43 +1076,15 @@ describe('MetadataService', () => {
     expect(scoreService.calculateAndSave).not.toHaveBeenCalled();
   });
 
-  it('downloadAndSaveCover no-ops on empty payloads and network failures', async () => {
+  it('does not download or persist provider covers even for an unlocked book', async () => {
     const { db } = makeDb();
     const service = makeService(db);
 
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      arrayBuffer: () => Promise.resolve(Buffer.alloc(0)),
-    }) as never;
-    await expect(service.downloadAndSaveCover('https://img.example/empty.png', 4)).resolves.toBe(false);
-
+    await expect(service.downloadAndSaveCover([{ url: 'https://img.example/book.png' }], 4, 'ebook')).resolves.toBe(false);
+    await expect(service.downloadAndSaveCover([{ url: 'https://img.example/audio.png' }], 4, 'audio')).resolves.toBe(false);
+    expect(undiciFetch).not.toHaveBeenCalled();
     expect(defaultCoverStore.saveExtracted).not.toHaveBeenCalled();
     expect(db.update).not.toHaveBeenCalled();
-
-    (global.fetch as vi.Mock).mockRejectedValue(new Error('timeout'));
-    await expect(service.downloadAndSaveCover('https://img.example/fail.png', 4)).resolves.toBe(false);
-    expect(defaultCoverStore.saveExtracted).not.toHaveBeenCalled();
-  });
-
-  it('downloadAndSaveCover skips when cover is locked or HTTP response is not ok', async () => {
-    const { db } = makeDb();
-    const lockService = {
-      isFieldLocked: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
-      filterAutomatedBookUpdate: vi.fn(),
-    };
-    const service = makeService(db, undefined, {
-      bookMetadataLockService: lockService,
-    });
-
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-      status: 404,
-      arrayBuffer: () => Promise.resolve(Buffer.from('ignored')),
-    }) as never;
-
-    await expect(service.downloadAndSaveCover('https://img.example/locked.png', 4)).resolves.toBe(false);
-    await expect(service.downloadAndSaveCover('https://img.example/not-found.png', 4)).resolves.toBe(false);
-    expect(defaultCoverStore.saveExtracted).not.toHaveBeenCalled();
   });
 
   it('extractAndSave short-circuits for unsupported formats and empty parser output', async () => {
@@ -2136,6 +2111,22 @@ describe('MetadataService', () => {
       );
     }
 
+    it.each([120, null])('keeps one chapter list when a second encoding has stored duration %s', async (durationSeconds) => {
+      const { db } = makeDb();
+      const service = makeService(db, undefined, { bookMetadataLockService: makeLockService() });
+      const chapters = [
+        { title: 'Opening', startMs: 0 },
+        { title: 'Closing', startMs: 90_000 },
+      ];
+      audiobookChapters.fileChapterHints.mockResolvedValue([
+        { absolutePath: 'Book.m4b', durationSeconds: 120, format: 'm4b' },
+        { absolutePath: 'Book.opus', durationSeconds, format: 'opus' },
+      ]);
+      probeReturns({ 'Book.m4b': { chapters, durationMs: 120_000 }, 'Book.opus': { chapters, durationMs: 120_000 } });
+      await service.extractMergedAudioChapters(42, ['Book.opus', 'Book.m4b'], { filesChanged: true });
+      expect(audiobookChapters.applyFileChapters).toHaveBeenCalledWith(42, chapters);
+    });
+
     it('stores one chapter list covering every file, offset into the combined timeline', async () => {
       const { db } = makeDb();
       const lockService = makeLockService();
@@ -2849,7 +2840,9 @@ describe('MetadataService', () => {
     const primaryInnerJoin = vi.fn().mockReturnValue({ where: primaryWhere });
     const primaryFrom = vi.fn().mockReturnValue({ innerJoin: primaryInnerJoin });
 
-    const aggregateWhere = vi.fn().mockResolvedValue([{ total: 3600 }]);
+    const aggregateWhere = vi.fn().mockReturnValue({
+      groupBy: vi.fn().mockResolvedValue([{ absolutePath: 'Part 1.m4b', format: 'm4b', fileCount: 2, durationSeconds: 3600 }]),
+    });
     const aggregateFrom = vi.fn().mockReturnValue({ where: aggregateWhere });
 
     const updateWhere = vi.fn().mockResolvedValue(undefined);
@@ -2875,7 +2868,9 @@ describe('MetadataService', () => {
     const primaryInnerJoin = vi.fn().mockReturnValue({ where: primaryWhere });
     const primaryFrom = vi.fn().mockReturnValue({ innerJoin: primaryInnerJoin });
 
-    const aggregateWhere = vi.fn().mockResolvedValue([{ total: 3600 }]);
+    const aggregateWhere = vi.fn().mockReturnValue({
+      groupBy: vi.fn().mockResolvedValue([{ absolutePath: 'Part 1.m4b', format: 'm4b', fileCount: 2, durationSeconds: 3600 }]),
+    });
     const aggregateFrom = vi.fn().mockReturnValue({ where: aggregateWhere });
     const updateWhere = vi.fn().mockResolvedValue(undefined);
     const updateSet = vi.fn().mockReturnValue({ where: updateWhere });
