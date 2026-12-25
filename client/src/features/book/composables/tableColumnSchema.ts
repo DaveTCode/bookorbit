@@ -117,17 +117,6 @@ export const LOCK_ROW_COLUMN_DEF: ColumnDef = {
 
 export const COLUMN_DEFS: ColumnDef[] = [
   {
-    id: 'cover',
-    header: '',
-    cellType: 'cover',
-    isEditable: false,
-    sortField: null,
-    defaultWidth: 48,
-    minWidth: 48,
-    defaultVisible: true,
-    pinned: 'left',
-  },
-  {
     id: 'read',
     header: '',
     cellType: 'read',
@@ -215,19 +204,6 @@ export const COLUMN_DEFS: ColumnDef[] = [
     pinned: null,
     accessor: (book) => book.publishedYear,
     lockField: 'publishedYear',
-  },
-  {
-    id: 'language',
-    header: 'Language',
-    cellType: 'text',
-    isEditable: true,
-    sortField: 'language',
-    defaultWidth: 100,
-    minWidth: 72,
-    defaultVisible: false,
-    pinned: null,
-    accessor: (book) => book.language,
-    lockField: 'language',
   },
   {
     id: 'rating',
@@ -391,17 +367,6 @@ export const COLUMN_DEFS: ColumnDef[] = [
     defaultVisible: true,
     pinned: null,
     accessor: (book) => book.readStatus,
-  },
-  {
-    id: 'format',
-    header: 'Format',
-    cellType: 'format',
-    isEditable: false,
-    sortField: 'format',
-    defaultWidth: 80,
-    minWidth: 64,
-    defaultVisible: true,
-    pinned: null,
   },
   {
     id: 'fileSize',

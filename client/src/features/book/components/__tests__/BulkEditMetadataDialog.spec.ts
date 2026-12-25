@@ -92,7 +92,7 @@ describe('BulkEditMetadataDialog', () => {
 
     it('renders all expected field labels', () => {
       const wrapper = mountDialog()
-      const labels = ['Authors', 'Genres', 'Tags', 'Narrators', 'Series', 'Publisher', 'Edition name', 'Language', 'Year', 'First published']
+      const labels = ['Authors', 'Genres', 'Tags', 'Narrators', 'Series', 'Publisher', 'Edition name', 'Year', 'First published']
       for (const label of labels) {
         expect(wrapper.text()).toContain(label)
       }

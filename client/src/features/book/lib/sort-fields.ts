@@ -126,8 +126,8 @@ export const SORT_FIELD_GROUPS: { key: Exclude<SortGroupKey, 'custom'>; fields: 
   { key: 'common', fields: ['collectionOrder', 'title', 'author', 'series', 'addedAt', 'lastReadAt', 'rating', 'communityRating'] },
   { key: 'reading', fields: ['readStatus', 'readProgress', 'startedAt', 'finishedAt'] },
   { key: 'cawpile', fields: [...CAWPILE_SORT_FIELDS] },
-  { key: 'details', fields: ['seriesIndex', 'publishedDate', 'publishedYear', 'originalPublishedYear', 'publisher', 'language', 'pageCount'] },
-  { key: 'files', fields: ['format', 'fileSize', 'updatedAt', 'metadataScore'] },
+  { key: 'details', fields: ['seriesIndex', 'publishedDate', 'publishedYear', 'originalPublishedYear', 'publisher', 'pageCount'] },
+  { key: 'files', fields: ['fileSize', 'updatedAt', 'metadataScore'] },
   { key: 'other', fields: ['random'] },
 ]
 

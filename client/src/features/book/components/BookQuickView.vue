@@ -7,13 +7,11 @@ import { useLibraryPermissions } from '@/features/library/composables/useLibrary
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DialogRoot, DialogContent, DialogPortal, DialogOverlay, DialogClose, DialogTitle, DialogDescription } from 'reka-ui'
-import { formatBytes } from '@/lib/formatting'
 import { getProviderColor } from '@/lib/provider-colors'
 import { createBookProviderLinks } from '@/features/book/lib/provider-links'
 import { useBookDetail } from '../composables/useBookDetail'
 import { useCoverVersions } from '../composables/useCoverVersions'
-import BookFormatChip from './BookFormatChip.vue'
-import { bookFormatEntries, fileFormatKey } from '../lib/book-formats'
+import { bookFormatEntries } from '../lib/book-formats'
 import { peekableFiles } from '../lib/peek-files'
 import BookPeekButton from './BookPeekButton.vue'
 import { displayPublishedDate } from '../lib/published-date'
@@ -298,26 +296,12 @@ function handleDelete() {
             </template>
 
             <template v-else-if="detail">
-              <!-- Format badges + meta chips -->
-              <div class="flex flex-wrap gap-1.5">
-                <BookFormatChip
-                  v-for="entry in formatEntries"
-                  :key="entry.key"
-                  :format-key="entry.key"
-                  :primary="entry.primary"
-                  class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
-                />
+              <div v-if="detail.pageCount || publishedDisplay" class="flex flex-wrap gap-1.5">
                 <span v-if="detail.pageCount" class="text-[10px] font-semibold px-2 py-0.5 rounded-xs bg-muted text-muted-foreground">
                   {{ t('book.quickView.pages', { count: detail.pageCount }) }}
                 </span>
                 <span v-if="publishedDisplay" class="text-[10px] font-semibold px-2 py-0.5 rounded-xs bg-muted text-muted-foreground">
                   {{ publishedDisplay }}
-                </span>
-                <span
-                  v-if="detail.language"
-                  class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-xs bg-muted text-muted-foreground"
-                >
-                  {{ detail.language }}
                 </span>
               </div>
 
@@ -325,20 +309,6 @@ function handleDelete() {
               <p v-if="detail.publisher" class="text-xs text-muted-foreground">
                 {{ detail.publisher }}
               </p>
-
-              <!-- Primary file summary -->
-              <div v-if="primaryFile" class="rounded-md border border-border bg-muted/20 px-3 py-2.5">
-                <p class="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">{{ t('book.quickView.primaryFile') }}</p>
-                <p class="text-xs text-foreground mt-1 truncate">
-                  {{ primaryFile.filename ?? t('book.quickView.fileNumber', { id: primaryFile.id }) }}
-                </p>
-                <div class="mt-1.5 flex items-center gap-1.5">
-                  <BookFormatChip :format-key="fileFormatKey(primaryFile) ?? '?'" class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider" />
-                  <span class="text-[10px] px-2 py-0.5 rounded-xs bg-muted text-muted-foreground">
-                    {{ formatBytes(primaryFile.sizeBytes) }}
-                  </span>
-                </div>
-              </div>
 
               <!-- ISBN -->
               <dl v-if="detail.isbn13 || detail.isbn10" class="grid grid-cols-1 gap-y-2 border-t pt-4">

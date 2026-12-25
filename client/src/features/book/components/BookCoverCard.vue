@@ -2,7 +2,6 @@
 import { BOOK_COVERS_ENABLED } from '@bookorbit/types'
 import type { BookCard, BookFileRef, ConcreteBookMediaKind, CoverAspectRatio } from '@bookorbit/types'
 import { getBookMediaKind, getBookMediaProfile, isAudioFormat, READER_OPENABLE_FORMATS, READ_STATUSES } from '@bookorbit/types'
-import BookCardFormatBadges from './BookCardFormatBadges.vue'
 import BookCardHoverPanel, { type CardDockAction } from './BookCardHoverPanel.vue'
 import BookCardLabel from './BookCardLabel.vue'
 import CommunityRatingBadge from './CommunityRatingBadge.vue'
@@ -130,18 +129,6 @@ const primaryFile = computed(() => {
 const peekFiles = computed(() => peekableFiles(openableFiles.value))
 const primaryDownloadFile = computed(() => downloadableFiles.value[0] ?? null)
 const mediaProfile = computed(() => getBookMediaProfile(formatEntries.value.flatMap((entry) => entry.files)))
-const formatOverlayKey = computed(() => {
-  const kind = mediaView.value?.kind
-  const entry = kind ? formatEntries.value.find((e) => getBookMediaKind(e.files[0]?.format) === kind) : formatEntries.value[0]
-  return entry?.key ?? null
-})
-/** Every edition the card offers, the one its media view leads with first; linked formats follow. */
-const ownFormatKeys = computed(() => {
-  const keys = formatEntries.value.map((entry) => entry.key)
-  const lead = formatOverlayKey.value
-  return lead ? [lead, ...keys.filter((key) => key !== lead)] : keys
-})
-const hasFormatBadges = computed(() => ownFormatKeys.value.length > 0 || (props.book.linked?.books.length ?? 0) > 0)
 const displayMediaKind = computed(() => mediaView.value?.kind ?? mediaProfile.value.primaryMediaKind)
 const isAudiobook = computed(() => displayMediaKind.value === 'audiobook')
 const isComic = computed(() => displayMediaKind.value === 'comic')
@@ -208,7 +195,6 @@ function openSendDialog() {
 
 const {
   cardOverlays: chosenOverlays,
-  formatBadgeStyle,
   bookCoverDisplayMode,
   gridCardPrimaryLabel,
   gridCardSecondaryLabel,
@@ -224,8 +210,6 @@ const showSendDialog = ref(false)
 
 const hasProgress = computed(() => props.book.readingProgress != null && props.book.readingProgress > 0)
 const showProgressBar = computed(() => cardOverlays.value.includes('progress-bar') && hasProgress.value)
-const showFormatOverlay = computed(() => cardOverlays.value.includes('format') && hasFormatBadges.value)
-const showPanelFormats = computed(() => chosenOverlays.value.includes('format') && hasFormatBadges.value)
 const showRatingOverlay = computed(() => cardOverlays.value.includes('rating') && props.book.rating != null)
 const showCommunityRating = computed(() => cardOverlays.value.includes('community-rating') && props.book.communityRating != null)
 /** Only where the server says the book has a guide, and the person turned the mark on: it is off by default. */
@@ -760,15 +744,6 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
             </div>
           </div>
 
-          <!-- Bottom-right overlay: the format badge, in the style the user chose; it places itself -->
-          <div
-            v-if="showFormatOverlay && !selectionMode"
-            class="absolute inset-0 z-10 pointer-events-none transition-opacity duration-150"
-            :class="restFadeClass"
-          >
-            <BookCardFormatBadges :own-keys="ownFormatKeys" :linked="book.linked" :badge-style="formatBadgeStyle" />
-          </div>
-
           <!-- Reading progress bar - bottom edge -->
           <div
             v-if="showProgressBar && !selectionMode"
@@ -825,9 +800,6 @@ const secondaryLabelLocation = computed(() => (props.selectionMode ? null : reso
               class="transition-transform duration-150 ease-out motion-reduce:transition-none"
               :class="panelRevealClass"
               :action="dockAction"
-              :own-keys="ownFormatKeys"
-              :linked="book.linked"
-              :show-formats="showPanelFormats"
               :title="showHoverTitle ? (book.title ?? '-') : null"
               :author="authorLine"
               :show-menu="!showBelowCoverLabelArea"

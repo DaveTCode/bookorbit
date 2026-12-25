@@ -2,10 +2,8 @@
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Ellipsis, PanelRight } from '@lucide/vue'
-import type { BookCardLinkInfo } from '@bookorbit/types'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import BookCardFormatStripes from './BookCardFormatStripes.vue'
 import BookCardLabel from './BookCardLabel.vue'
 
 export interface CardDockAction {
@@ -20,20 +18,14 @@ export interface CardDockAction {
   progressLabel: string | null
 }
 
-withDefaults(
-  defineProps<{
-    action: CardDockAction
-    ownKeys: string[]
-    linked?: BookCardLinkInfo | null
-    showFormats: boolean
-    /** Null leaves title and author to the label row below the cover. */
-    title: string | null
-    author: string | null
-    showMenu: boolean
-    menuLabel: string
-  }>(),
-  { linked: null },
-)
+defineProps<{
+  action: CardDockAction
+  /** Null leaves title and author to the label row below the cover. */
+  title: string | null
+  author: string | null
+  showMenu: boolean
+  menuLabel: string
+}>()
 
 const emit = defineEmits<{
   primary: [event: MouseEvent]
@@ -66,8 +58,6 @@ function handleMenuOpenChange(open: boolean) {
 <template>
   <div class="card-hover-panel relative isolate flex min-w-0 flex-col" data-testid="grid-card-hover-panel">
     <TooltipProvider :delay-duration="350" :skip-delay-duration="0" ignore-non-keyboard-focus>
-      <BookCardFormatStripes v-if="showFormats" class="card-hover-panel__formats mb-[clamp(4px,3.2cqi,8px)]" :own-keys="ownKeys" :linked="linked" />
-
       <template v-if="title !== null">
         <BookCardLabel
           as="p"
@@ -188,12 +178,6 @@ function handleMenuOpenChange(open: boolean) {
     line-clamp: 1;
   }
   .card-hover-panel :deep(.card-hover-panel__author) {
-    display: none;
-  }
-}
-
-@container (max-height: 120px) {
-  .card-hover-panel :deep(.card-hover-panel__formats) {
     display: none;
   }
 }

@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref, shallowRef } from 'vue'
-import { mount } from '@vue/test-utils'
-import type { BookCard, GroupRule, SortSpec } from '@bookorbit/types'
+import { mount, flushPromises } from '@vue/test-utils'
+import type { BookCard, GroupRule } from '@bookorbit/types'
 import { i18n } from '@/i18n'
 import { SHARED_VIEW_SCOPE } from '@/lib/view-scope'
 import { useBookListPage, type BookListPage, type BookListPageOptions } from './useBookListPage'
 
 const mocks = vi.hoisted(() => ({
-  windowOptions: null as null | Record<string, unknown>,
-  reset: vi.fn<() => void>(),
-  refreshBuckets: vi.fn<() => void>(),
+  api: vi.fn<typeof import('@/lib/api').api>(),
   linkSync: null as null | { refresh: () => void },
   handleBookAction: vi.fn<(book: BookCard, action: string) => void>(),
   setPreference: vi.fn<(ctx: unknown, value: boolean | null) => Promise<void>>(),
@@ -22,49 +20,9 @@ vi.mock('@/features/book/composables/useCawpileSetting', () => ({
   useCawpileSetting: () => ({ enabled: { value: false } }),
 }))
 
-vi.mock('./useBookViewWindow', async () => {
-  const { computed, ref } = await import('vue')
-  return {
-    useBookViewWindow: (options: Record<string, unknown>) => {
-      mocks.windowOptions = options
-      const books = ref<BookCard[]>([])
-      return {
-        booksProxy: books,
-        slots: books,
-        total: ref(0),
-        bookTotal: ref(5),
-        workTotal: ref(3),
-        loading: ref(false),
-        initialized: ref(true),
-        error: ref<string | null>(null),
-        filter: ref<GroupRule | undefined>(undefined),
-        sort: ref<SortSpec[]>([{ field: 'title', dir: 'asc' }]),
-        randomSortActive: computed(() => false),
-        reshuffle: vi.fn<(...args: unknown[]) => void>(),
-        reset: mocks.reset,
-        contiguousPrefix: books,
-        hasMorePrefix: ref(false),
-        loadMorePrefix: vi.fn<(...args: unknown[]) => void>(),
-        handleRange: vi.fn<(...args: unknown[]) => void>(),
-        handleFirstVisibleIndex: vi.fn<(...args: unknown[]) => void>(),
-        registerScroller: vi.fn<(...args: unknown[]) => void>(),
-        handleJump: vi.fn<(...args: unknown[]) => void>(),
-        buckets: ref([]),
-        bucketKind: ref('letter'),
-        primarySortField: ref('title'),
-        temporalGranularity: ref(null),
-        railCapacity: ref(20),
-        refreshBuckets: mocks.refreshBuckets,
-        railVisible: ref(false),
-        activeBucketKey: ref(null),
-        letterTemplate: ref([]),
-        railGutterReserved: ref(false),
-        releaseRailGutter: vi.fn<(...args: unknown[]) => void>(),
-      }
-    },
-  }
-})
-
+vi.mock('@/lib/api', () => ({ api: mocks.api }))
+vi.mock('./useActiveCustomFields', () => ({ useActiveCustomFields: () => ({ fields: { value: [] } }) }))
+vi.mock('./useRefreshOnBookChanges', () => ({ useRefreshOnBookChanges: vi.fn() }))
 vi.mock('./useBookTableShell', async () => {
   const { computed, ref } = await import('vue')
   return {
@@ -132,7 +90,6 @@ function mountSharedPage() {
         viewType: 'statistics',
         scopeId: shallowRef<typeof SHARED_VIEW_SCOPE>(SHARED_VIEW_SCOPE),
         listEndpoint: () => '/api/v1/statistics/books/query?lens=missing%3Apages',
-        bucketsEndpoint: () => '/api/v1/statistics/books/jump-buckets?lens=missing%3Apages',
         listing: () => ({ kind: 'statistics', lens: 'missing:pages' }),
         collapseScope: () => ({ statisticsPages: true }),
         backupFilePrefix: 'statistics',
@@ -152,7 +109,6 @@ function mountPage(overrides: Partial<BookListPageOptions> = {}) {
         viewType: 'genre',
         scopeId: shallowRef(31),
         listEndpoint: (id) => `/api/v1/genres/${id}/books/query`,
-        bucketsEndpoint: (id) => `/api/v1/genres/${id}/books/jump-buckets`,
         listing: (id) => ({ kind: 'genre', id }),
         collapseScope: () => ({ taxonomyPages: true }),
         backupFilePrefix: 'genre',
@@ -169,18 +125,34 @@ describe('useBookListPage', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
+    mocks.api.mockImplementation(async () => Response.json({ items: [], total: 3, workTotal: 3, bookTotal: 5 }))
     mocks.getEffectivePreference.mockReturnValue(false)
     i18n.global.locale.value = 'en'
   })
 
-  it('hands the endpoints and the gate to the book window', () => {
+  it('gates the scope until its sort loads and never sends library cursors to it', async () => {
     const enabled = ref(false)
-    mountPage({ enabled })
+    mountPage({ viewType: 'smartScope', enabled, listEndpoint: (id) => `/api/v1/smart-scopes/${id}/books/query` })
+    expect(mocks.api).not.toHaveBeenCalled()
+    enabled.value = true
+    await flushPromises()
+    const [url, init] = mocks.api.mock.calls[0]!
+    expect(url).toBe('/api/v1/smart-scopes/31/books/query')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      sort: [{ field: 'title', dir: 'asc' }],
+      collapseLinked: true,
+      pagination: { page: 0, size: 100 },
+    })
+  })
 
-    expect((mocks.windowOptions!.listEndpoint as (id: number) => string)(31)).toBe('/api/v1/genres/31/books/query')
-    expect((mocks.windowOptions!.bucketsEndpoint as (id: number) => string)(31)).toBe('/api/v1/genres/31/books/jump-buckets')
-    expect(mocks.windowOptions!.enabled).toBe(enabled)
-    expect(mocks.windowOptions!.collapseLinked).toBe(true)
+  it('scopes library export and select-all to the current library and filter', async () => {
+    const page = mountPage({ viewType: 'library', listing: undefined, listEndpoint: (id) => `/api/v1/libraries/${id}/books` })
+    page.setFilter({ type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'title', operator: 'contains', value: 'summer' }] })
+    await flushPromises()
+    page.activateQuerySelection()
+    expect(page.metadataExportQuery).toMatchObject({ libraryId: 31, filter: page.filter })
+    expect(page.querySelection).toMatchObject({ libraryId: 31, filter: page.filter, total: 3 })
+    expect(JSON.parse(String(mocks.api.mock.calls.at(-1)![1]?.body)).pagination).toEqual({ page: 0, size: 100, after: null })
   })
 
   it('reads and writes series collapse through the host scope', async () => {
@@ -196,8 +168,9 @@ describe('useBookListPage', () => {
     expect(page.effectiveCollapseEnabled).toBe(false)
   })
 
-  it('counts the entity with linked editions as one until a search narrows it', () => {
+  it('counts the entity with linked editions as one until a search narrows it', async () => {
     const page = mountPage()
+    await flushPromises()
     const texts = (entity: Parameters<typeof page.countFacts>[0]) => page.countFacts(entity).map((fact) => fact.text)
 
     expect(texts({ bookCount: 12, workCount: 9 })).toEqual(['9 books', '12 editions'])
@@ -214,10 +187,10 @@ describe('useBookListPage', () => {
     const refreshTotals = vi.fn<() => void>()
     mountPage({ refreshTotals })
 
+    mocks.api.mockClear()
     mocks.linkSync!.refresh()
 
-    expect(mocks.reset).toHaveBeenCalledOnce()
-    expect(mocks.refreshBuckets).toHaveBeenCalledOnce()
+    expect(mocks.api).toHaveBeenCalledOnce()
     expect(refreshTotals).toHaveBeenCalledOnce()
   })
 
@@ -235,7 +208,7 @@ describe('useBookListPage', () => {
     const page = mountSharedPage()
 
     expect(page.scopeId).toBe('shared')
-    expect((mocks.windowOptions!.listEndpoint as (id: string) => string)('shared')).toBe('/api/v1/statistics/books/query?lens=missing%3Apages')
+    expect(mocks.api.mock.calls[0]![0]).toBe('/api/v1/statistics/books/query?lens=missing%3Apages')
     expect(mocks.getEffectivePreference).toHaveBeenCalledWith({ statisticsPages: true })
 
     page.setSortModel([{ field: 'addedAt', dir: 'desc' }])
@@ -267,13 +240,13 @@ describe('useBookListPage', () => {
     expect(mocks.handleBookAction).toHaveBeenCalledWith({ id: 8 }, 'delete')
   })
 
-  it('reloads both the window and the jump rail', () => {
+  it('reloads only the page without fetching jump buckets', () => {
     const page = mountPage()
 
+    mocks.api.mockClear()
     page.reload()
 
-    expect(mocks.reset).toHaveBeenCalledOnce()
-    expect(mocks.refreshBuckets).toHaveBeenCalledOnce()
+    expect(mocks.api).toHaveBeenCalledOnce()
   })
 
   it('exports its own books, narrowed and ordered as shown', () => {

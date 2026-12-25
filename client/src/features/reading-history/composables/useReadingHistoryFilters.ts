@@ -2,8 +2,6 @@ import { reactive, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
 import { READING_ATTEMPT_OUTCOMES, READING_HISTORY_SORTS, type ReadingAttemptOutcome, type ReadingHistorySort } from '@bookorbit/types'
 
-export type ReadingHistoryView = 'list' | 'covers'
-
 export interface ReadingHistoryFilters {
   /** null = All time. */
   year: number | null
@@ -13,10 +11,8 @@ export interface ReadingHistoryFilters {
   sort: ReadingHistorySort
   bookId: number | null
   libraryId: number | null
-  view: ReadingHistoryView
 }
 
-const VIEW_STORAGE_KEY = 'reading-history-view'
 const SEARCH_WRITE_DELAY_MS = 300
 
 function first(value: LocationQuery[string] | undefined): string | undefined {
@@ -30,14 +26,6 @@ function positiveInt(value: string | undefined): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null
 }
 
-function storedView(): ReadingHistoryView {
-  try {
-    return localStorage.getItem(VIEW_STORAGE_KEY) === 'covers' ? 'covers' : 'list'
-  } catch {
-    return 'list'
-  }
-}
-
 /** Reads the filters from a URL query, ignoring anything unknown or malformed. */
 export function filtersFromQuery(query: LocationQuery, currentYear: number): ReadingHistoryFilters {
   const yearParam = first(query.year)
@@ -47,7 +35,6 @@ export function filtersFromQuery(query: LocationQuery, currentYear: number): Rea
     .split(',')
     .filter((value): value is ReadingAttemptOutcome => (READING_ATTEMPT_OUTCOMES as readonly string[]).includes(value))
   const sort = first(query.sort)
-  const view = first(query.view)
   return {
     year,
     quarter: quarter !== null && quarter <= 4 ? quarter : null,
@@ -56,7 +43,6 @@ export function filtersFromQuery(query: LocationQuery, currentYear: number): Rea
     sort: sort && (READING_HISTORY_SORTS as readonly string[]).includes(sort) ? (sort as ReadingHistorySort) : 'newest',
     bookId: positiveInt(first(query.book)),
     libraryId: positiveInt(first(query.library)),
-    view: view === 'covers' || view === 'list' ? view : storedView(),
   }
 }
 
@@ -71,7 +57,6 @@ export function queryFromFilters(filters: ReadingHistoryFilters, currentYear: nu
   if (filters.sort !== 'newest') query.sort = filters.sort
   if (filters.bookId !== null) query.book = String(filters.bookId)
   if (filters.libraryId !== null) query.library = String(filters.libraryId)
-  if (filters.view === 'covers') query.view = 'covers'
   return query
 }
 
@@ -83,7 +68,7 @@ function sameQuery(next: LocationQueryRaw, current: LocationQuery): boolean {
 
 /**
  * The page's filters, kept in the URL so a view can be bookmarked or linked to (the dashboard's
- * goal and the completion charts link here), and the List or Covers choice remembered per browser.
+ * goal and the completion charts link here).
  */
 export function useReadingHistoryFilters(currentYear = new Date().getFullYear()) {
   const route = useRoute()
@@ -99,17 +84,7 @@ export function useReadingHistoryFilters(currentYear = new Date().getFullYear())
     void router.replace({ query: next })
   }
 
-  watch(
-    () => [filters.year, filters.quarter, filters.outcomes.join(','), filters.sort, filters.bookId, filters.libraryId, filters.view],
-    () => {
-      try {
-        localStorage.setItem(VIEW_STORAGE_KEY, filters.view)
-      } catch {
-        /* storage unavailable: the choice lasts for this visit */
-      }
-      write()
-    },
-  )
+  watch(() => [filters.year, filters.quarter, filters.outcomes.join(','), filters.sort, filters.bookId, filters.libraryId], write)
   watch(
     () => filters.search,
     () => {

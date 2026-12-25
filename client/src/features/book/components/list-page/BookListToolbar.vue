@@ -4,7 +4,7 @@ import BrowseFilterControl from '@/components/browse-header/BrowseFilterControl.
 import BrowseSearchField from '@/components/browse-header/BrowseSearchField.vue'
 import BrowseSortControl from '@/components/browse-header/BrowseSortControl.vue'
 import BrowseViewControls from '@/components/browse-header/BrowseViewControls.vue'
-import { barDivider } from '@/components/browse-header/browse-header'
+import { barDivider, outlineButton } from '@/components/browse-header/browse-header'
 import ViewHeaderDisplayControls from '@/components/view-header/ViewHeaderDisplayControls.vue'
 import BookShuffleButton from '@/features/book/components/BookShuffleButton.vue'
 import TableColumnPanel from '@/features/book/components/TableColumnPanel.vue'
@@ -17,18 +17,30 @@ import type { BookListPage } from '@/features/book/composables/useBookListPage'
  * selection and view controls. Renders as a fragment so the header bar lays its controls out
  * exactly as if the host had written them inline.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     page: BookListPage
     searchPlaceholder?: string
     filterMaxDepth?: number
     /** Offers the sorts that only make sense inside a collection, such as its manual order. */
     collectionScopedSort?: boolean
+    filterSaved?: boolean
   }>(),
   { searchPlaceholder: undefined, filterMaxDepth: undefined, collectionScopedSort: false },
 )
 
-defineSlots<{ extras?: () => unknown }>()
+defineSlots<{ extras?: () => unknown; 'builder-footer'?: () => unknown }>()
+const emit = defineEmits<{ saveAsSmartScope: []; saveFilter: []; clearSavedFilter: [] }>()
+function saveScope() {
+  emit('saveAsSmartScope')
+}
+function saveFilter() {
+  emit('saveFilter')
+}
+function clearAll() {
+  props.page.clearAll()
+  emit('clearSavedFilter')
+}
 
 const { t } = useI18n()
 </script>
@@ -40,11 +52,16 @@ const { t } = useI18n()
     :tokens="page.filterTokens"
     :join="page.filterJoin"
     :active="page.isNarrowed"
+    :can-save-as-smart-scope="!!page.libraryId"
+    :can-save-filter="!!page.libraryId"
+    :filter-saved="filterSaved"
+    @save-as-smart-scope="saveScope"
+    @save-filter="saveFilter"
     @update:model-value="page.setSearchQuery"
     @remove-token="page.removeFilterToken"
     @edit-token="page.editFilterToken"
     @set-join="page.setFilterJoin"
-    @clear="page.clearAll"
+    @clear="clearAll"
     @open-filters="page.openFilterPanel"
   />
   <span :class="barDivider" aria-hidden="true" />
@@ -78,12 +95,18 @@ const { t } = useI18n()
       :max-depth="filterMaxDepth"
       @update:model-value="page.setFilter"
       @close="page.closeFilterPanel"
-    />
+    >
+      <template v-if="$slots['builder-footer']" #builder-footer><slot name="builder-footer" /></template>
+    </FilterPanel>
   </BrowseFilterControl>
   <slot name="extras" />
   <span :class="barDivider" aria-hidden="true" />
+  <button v-if="page.selectionMode && page.books.length" type="button" :class="outlineButton" @click="page.toggleAllLoaded">
+    {{ t('book.table.header.selectAllBooks') }}
+  </button>
   <BrowseViewControls
-    :view-mode="page.viewMode"
+    :view-mode="page.effectiveViewMode"
+    :allowed-view-modes="['list', 'table']"
     :selection-mode="page.selectionMode"
     :display-wide="page.effectiveViewMode === 'table'"
     @update:view-mode="page.setViewMode"
@@ -92,16 +115,9 @@ const { t } = useI18n()
     <template #display>
       <ViewHeaderDisplayControls
         :view-mode="page.effectiveViewMode"
-        :cover-size="page.coverSize"
-        :grid-gap="page.gridGap"
-        show-jump-rail-toggle
-        :show-jump-rails="page.showJumpRails"
         show-collapse-series
         :collapse-series="page.effectiveCollapseEnabled"
         :collapse-series-locked="page.selectionMode"
-        @update:cover-size="page.handleCoverSizeUpdate"
-        @update:grid-gap="page.handleGridGapUpdate"
-        @update:show-jump-rails="page.handleShowJumpRailsUpdate"
         @update:collapse-series="page.handleCollapseSeriesUpdate"
       >
         <template #columns>

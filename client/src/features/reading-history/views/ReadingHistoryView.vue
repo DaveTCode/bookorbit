@@ -8,16 +8,14 @@ import { Download, History, Image } from '@lucide/vue'
 import type { ReadingAttemptOutcome, ReadingHistoryItem, ReadingHistorySort, SaveCawpileRequest } from '@bookorbit/types'
 import PageTitleRow from '@/components/page-header/PageTitleRow.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import HistoryCoverWall from '../components/HistoryCoverWall.vue'
 import HistoryList from '../components/HistoryList.vue'
 import HistoryPeriodPicker from '../components/HistoryPeriodPicker.vue'
 import HistoryRail from '../components/HistoryRail.vue'
-import HistoryReadPanel from '../components/HistoryReadPanel.vue'
 import HistoryToolbar from '../components/HistoryToolbar.vue'
 import ExportHistoryDialog from '../components/ExportHistoryDialog.vue'
 import ShareImageDialog from '../components/ShareImageDialog.vue'
 import { removeRead, updateReadRating, type ReadingHistoryListParams } from '../api/reading-history.api'
-import { useReadingHistoryFilters, type ReadingHistoryView } from '../composables/useReadingHistoryFilters'
+import { useReadingHistoryFilters } from '../composables/useReadingHistoryFilters'
 import { useReadingHistoryList } from '../composables/useReadingHistoryList'
 import { useReadingHistorySummary } from '../composables/useReadingHistorySummary'
 import { useReadMarks } from '../composables/useReadMarks'
@@ -55,7 +53,6 @@ let removeTrigger: HTMLButtonElement | null = null
 const shareOpen = ref(false)
 const exportOpen = ref(false)
 const listView = ref<InstanceType<typeof HistoryList> | null>(null)
-const wallView = ref<InstanceType<typeof HistoryCoverWall> | null>(null)
 let lastRange: [number, number] | null = null
 
 const now = new Date()
@@ -65,7 +62,6 @@ const periodLabel = computed(() => {
   if (filters.year === null) return t('readingHistory.period.allTime')
   return filters.quarter ? t('readingHistory.period.quarterYear', { quarter: filters.quarter, year: filters.year }) : String(filters.year)
 })
-const selectedItem = computed(() => (filters.view === 'covers' && openId.value !== null ? list.findItem(openId.value) : null))
 const bookTitle = computed(() => (filters.bookId === null ? null : (list.itemAt(0)?.title ?? t('readingHistory.toolbar.oneBook'))))
 const outcomeCounts = computed(() => summary.value?.outcomes ?? null)
 const filtered = computed(
@@ -78,7 +74,7 @@ const filtered = computed(
 )
 const showEmpty = computed(() => list.loaded.value && !list.loading.value && !list.error.value && list.total.value === 0)
 
-watch([listParams, () => filters.view], () => {
+watch(listParams, () => {
   openId.value = null
 })
 
@@ -94,7 +90,7 @@ watch(
     const month = typeof route.query.month === 'string' ? route.query.month : null
     if (!ready || !month) return
     await nextTick()
-    ;(filters.view === 'covers' ? wallView.value : listView.value)?.scrollToMonth(month)
+    listView.value?.scrollToMonth(month)
     void router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([key]) => key !== 'month')) })
   },
   { immediate: true },
@@ -107,14 +103,6 @@ function handleRange(start: number, end: number) {
 
 function handleToggle(attemptId: number) {
   openId.value = openId.value === attemptId ? null : attemptId
-}
-
-function handleSelect(attemptId: number) {
-  openId.value = attemptId
-}
-
-function handleClosePanel() {
-  openId.value = null
 }
 
 function handleLoadMarks(attemptId: number) {
@@ -218,18 +206,6 @@ function handleSort(sort: ReadingHistorySort) {
   filters.sort = sort
 }
 
-/** Switching views keeps the read at the top of the screen there, rather than wherever the new view's height leaves the page. */
-async function handleView(view: ReadingHistoryView) {
-  if (view === filters.view) return
-  const shell = document.querySelector<HTMLElement>('.app-shell-scroll')
-  const top = shell?.scrollTop ?? 0
-  const anchor = (filters.view === 'covers' ? wallView.value : listView.value)?.topAnchor() ?? null
-  filters.view = view
-  await nextTick()
-  if (anchor) (view === 'covers' ? wallView.value : listView.value)?.scrollToAnchor(anchor)
-  else shell?.scrollTo({ top, behavior: 'instant' })
-}
-
 function handleLibrary(libraryId: number | null) {
   filters.libraryId = libraryId
 }
@@ -239,7 +215,7 @@ function handleClearBook() {
 }
 
 function handleJumpMonth(month: string) {
-  ;(filters.view === 'covers' ? wallView.value : listView.value)?.scrollToMonth(month)
+  listView.value?.scrollToMonth(month)
 }
 
 function handleShowUndated() {
@@ -308,12 +284,10 @@ function refreshHistory() {
           :outcomes="filters.outcomes"
           :counts="outcomeCounts"
           :sort="filters.sort"
-          :view="filters.view"
           :book-title="bookTitle"
           :library-id="filters.libraryId"
           @outcome="handleOutcome"
           @sort="handleSort"
-          @view="handleView"
           @clear-book="handleClearBook"
           @library="handleLibrary"
         />
@@ -344,7 +318,7 @@ function refreshHistory() {
             <span v-for="row in 6" :key="row" class="h-[68px] rounded-lg bg-muted/50" />
           </div>
           <HistoryList
-            v-else-if="filters.view === 'list'"
+            v-else
             ref="listView"
             :rows="list.rows.value"
             :item-at="list.itemAt"
@@ -358,22 +332,11 @@ function refreshHistory() {
             @rate="handleRate"
             @remove="handleOpenRemove"
           />
-          <HistoryCoverWall
-            v-else
-            ref="wallView"
-            :months="list.months.value"
-            :item-at="list.itemAt"
-            :selected-id="openId"
-            class="pt-1"
-            @range="handleRange"
-            @select="handleSelect"
-          />
         </div>
       </section>
 
       <div class="order-1 min-w-0 xl:sticky xl:top-3 xl:order-2 xl:max-h-[calc(100svh-1.5rem)] xl:overflow-y-auto xl:[scrollbar-width:thin]">
         <HistoryRail
-          :class="selectedItem ? 'xl:hidden' : undefined"
           :summary="summary"
           :year="filters.year"
           :quarter="filters.quarter"
@@ -382,17 +345,6 @@ function refreshHistory() {
           @jump-month="handleJumpMonth"
           @quarter="handleQuarter"
           @show-undated="handleShowUndated"
-        />
-        <HistoryReadPanel
-          v-if="selectedItem"
-          :item="selectedItem"
-          :marks="marksFor(selectedItem.id)"
-          :rating-busy="ratingBusyId === selectedItem.id"
-          :persist-cawpile="persistCawpile"
-          @close="handleClosePanel"
-          @load-marks="handleLoadMarks"
-          @rate="handleRate"
-          @remove="handleOpenRemove"
         />
       </div>
     </div>

@@ -65,7 +65,9 @@ const viewOptions = computed(() => [
   { value: 'library' as const, label: t('statistics.library.health.view.library') },
 ])
 
-const missing = computed(() => (data.value ? missingByCount(data.value.missing) : []))
+const missing = computed(() =>
+  data.value ? missingByCount(data.value.missing).filter(({ field }) => field !== 'cover' && field !== 'language') : [],
+)
 const worst = computed(() => missing.value.find((entry) => entry.count > 0) ?? null)
 const missingMax = computed(() => Math.max(0, ...missing.value.map((entry) => entry.count)))
 

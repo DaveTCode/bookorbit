@@ -44,7 +44,6 @@ const {
   isMultiTrackAudio,
   totalBytes,
   runtimeSeconds,
-  formatShares,
   selectedFile,
   folderSegments,
   sortKey,
@@ -139,7 +138,6 @@ watch(isPhone, (phone) => {
 
 const sortOptions = computed<{ key: SortKey; label: string }[]>(() => [
   { key: 'name', label: t('book.detail.files.sort.name') },
-  { key: 'format', label: t('book.detail.files.sort.format') },
   { key: 'size', label: t('book.detail.files.sort.size') },
   { key: 'date', label: t('book.detail.files.sortAdded') },
 ])
@@ -392,7 +390,6 @@ async function confirmDelete() {
       :file-count="files.length"
       :total-bytes="totalBytes"
       :runtime-label="runtimeLabel"
-      :format-shares="formatShares"
       :folder-segments="folderSegments.relative"
       :can-upload="canUpload"
       :show-read-aloud="readAloudEntry.kind !== 'hidden'"

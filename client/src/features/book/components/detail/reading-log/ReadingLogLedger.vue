@@ -5,7 +5,6 @@ import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, Pencil, RotateCcw, Tra
 import type { BookReadingSession, ReadingAttempt, ReadingSessionSourceBucket } from '@bookorbit/types'
 import { toReadingSessionSourceBucket, READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
 import { formatDate } from '@/i18n/formatters'
-import { formatColorVar } from '@/features/book/lib/format-colors'
 import { buildReadingCheckpointRoute } from '@/lib/reading-checkpoint'
 import { compareReadingOrder } from '@/features/book/lib/reading-attempt-order'
 import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
@@ -129,15 +128,6 @@ const rowGrid = computed(() => (props.sessions.some((session) => deviceLabel(ses
 
 function sourceColor(session: BookReadingSession): string {
   return `var(${BUCKET_TOKEN[toReadingSessionSourceBucket(session.source)]})`
-}
-
-function formatBadgeStyle(format: string) {
-  const color = formatColorVar(format)
-  return {
-    color,
-    borderColor: `color-mix(in oklch, ${color} 45%, transparent)`,
-    backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)`,
-  }
 }
 
 /** The stretch of the book a session covered, as a start offset and a width in percent. */
@@ -416,13 +406,6 @@ function handleLoadMore() {
                 :title="sourceTitle(row.session)"
                 :aria-label="sourceTitle(row.session)"
               />
-              <span
-                v-if="row.session.format"
-                class="inline-flex h-4 shrink-0 items-center rounded-xs border px-1 text-[10px] font-bold uppercase leading-none tracking-wider"
-                :style="formatBadgeStyle(row.session.format)"
-              >
-                {{ row.session.format }}
-              </span>
               <span
                 v-if="deviceLabel(row.session)"
                 data-session-device

@@ -61,7 +61,9 @@ export const STATISTICS_CHART_META: Record<StatisticsChartId, StatisticsChartMet
   'how-you-read': { labelKey: 'statistics.myReading.how.title', icon: Headphones, category: 'user' },
 }
 
-export const LIBRARY_CHART_IDS: StatisticsChartId[] = DEFAULT_LIBRARY_CHART_ORDER.filter((id): id is StatisticsChartId => id in STATISTICS_CHART_META)
+export const LIBRARY_CHART_IDS: StatisticsChartId[] = DEFAULT_LIBRARY_CHART_ORDER.filter(
+  (id): id is StatisticsChartId => id in STATISTICS_CHART_META && id !== 'library-formats' && id !== 'library-languages',
+)
 
 export const USER_CHART_IDS: StatisticsChartId[] = DEFAULT_USER_CHART_ORDER.filter((id): id is StatisticsChartId => id in STATISTICS_CHART_META)
 

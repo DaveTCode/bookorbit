@@ -31,7 +31,6 @@ import {
 } from '../api/author'
 import AuthorConfirmDialog from '../components/AuthorConfirmDialog.vue'
 import AuthorIndexRow from '../components/AuthorIndexRow.vue'
-import AuthorTile from '../components/AuthorTile.vue'
 import { useAuthorJumpRail } from '../composables/useAuthorJumpRail'
 import { useAuthorSelection } from '../composables/useAuthorSelection'
 import { useAuthorsList } from '../composables/useAuthorsList'
@@ -42,7 +41,6 @@ import IgnoreCacheCheckbox from '@/features/metadata-cache/components/IgnoreCach
 import { showCacheFallbackToast } from '@/features/metadata-cache/lib/cache-feedback'
 import { splitMetadataCacheUsage, usageFallbackProviders, type IgnoreCacheOptions } from '@/features/metadata-cache/lib/metadata-cache'
 import { metadataProviderLabel } from '@/features/book/lib/metadata-refresh-feedback'
-import type { BookViewMode } from '@/composables/useDisplaySettings'
 import type { TableDensity } from '@bookorbit/types'
 import { useBulkRunTracker, type BulkRunFollowResult } from '@/features/jobs/composables/useBulkRunTracker'
 import { bulkRunRefusalText } from '@/features/jobs/lib/bulk-runs'
@@ -52,7 +50,7 @@ const router = useRouter()
 const route = useRoute()
 const mainRef = ref<HTMLElement | null>(null)
 useScrollRestoreOnActivate(mainRef)
-const { gridGap, viewMode, authorCoverSize, authorCoverShape, authorRowDensity, authorCoverFallback, showJumpRails } = useDisplaySettings()
+const { authorRowDensity, showJumpRails } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 const { hasPermissionInAnyLibrary } = useLibraryPermissions()
 const { isDemoRestrictedAccount, isSuperuser } = usePermissions()
@@ -87,13 +85,6 @@ const canRefreshMetadata = computed(() => hasPermissionInAnyLibrary('library_edi
 const canDeleteAuthors = computed(() => isSuperuser.value)
 
 /** The page offers exactly the two views the design has; `table` is not one of them. */
-const authorViewMode = computed<BookViewMode>({
-  get: () => (viewMode.value === 'table' ? 'grid' : viewMode.value),
-  set: (next) => {
-    viewMode.value = next === 'table' ? 'grid' : next
-  },
-})
-const isGallery = computed(() => authorViewMode.value === 'grid')
 
 const sortLabels = computed<Record<AuthorListSort, string>>(() => ({
   name: t('author.list.sort.name'),
@@ -121,28 +112,12 @@ function toggleSortDirection() {
   order.value = order.value === 'asc' ? 'desc' : 'asc'
 }
 
-function handleCoverSizeUpdate(value: number) {
-  authorCoverSize.value = value
-}
-
-function handleGridGapUpdate(value: number) {
-  gridGap.value = value
-}
-
 function handleShowJumpRailsUpdate(value: boolean) {
   showJumpRails.value = value
 }
 
-function handleCoverShapeUpdate(value: 'square' | 'circle') {
-  authorCoverShape.value = value
-}
-
 function handleRowDensityUpdate(value: TableDensity) {
   authorRowDensity.value = value
-}
-
-function handleCoverFallbackUpdate(value: boolean) {
-  authorCoverFallback.value = value
 }
 
 /* ── quick filters ──────────────────────────────────────────────────────────
@@ -173,14 +148,6 @@ const activeFilterCount = computed(() => {
 
 const libraryOptions = computed(() => libraries.value.map((library) => ({ id: library.id, name: library.name })))
 
-/**
- * A book cover under a person's name reads as a photograph of that person, so this
- * is off unless asked for. Even when it is on it stays off while filtering for
- * authors with no portrait, where filling every tile hides the very gap being
- * looked for.
- */
-const coverFallback = computed(() => authorCoverFallback.value && quickFilter.value !== 'noPortrait')
-
 /* ── sectioning ─────────────────────────────────────────────────────────────
    Only the two alphabetical sorts have letter sections, and each one is its own
    <section> so the sticky heading is bounded by it. Sharing a containing block
@@ -201,18 +168,6 @@ const sections = computed(() => {
 })
 
 const maxBookCount = computed(() => items.value.reduce((max, author) => Math.max(max, author.bookCount), 1))
-
-/**
- * The stored tile size and gap govern wherever they fit, but both are capped against
- * the page's own width so a phone never drops to two enormous tiles with a 28px
- * trench between them. The cqw units resolve against the page container, which
- * already excludes the rail gutter; above roughly 700px of content neither cap binds
- * and the sliders are honoured exactly.
- */
-const gridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(${authorCoverSize.value}px, 30cqw), 1fr))`,
-  gap: `min(${gridGap.value}px, 4cqw)`,
-}))
 
 const showSkeleton = computed(() => !initialLoadComplete.value && loading.value)
 const showEmpty = computed(() => initialLoadComplete.value && !loading.value && items.value.length === 0)
@@ -660,33 +615,16 @@ defineOptions({ name: 'AuthorsView' })
             @update:model-value="handleLibraryUpdate"
           />
           <span :class="barDivider" aria-hidden="true" />
-          <BrowseViewControls
-            v-model:view-mode="authorViewMode"
-            :allowed-view-modes="['grid', 'list']"
-            :selection-mode="selectionMode"
-            @toggle-selection="toggleSelectionMode"
-          >
+          <BrowseViewControls view-mode="list" :allowed-view-modes="['list']" :selection-mode="selectionMode" @toggle-selection="toggleSelectionMode">
             <template #display>
               <ViewHeaderDisplayControls
-                :view-mode="authorViewMode"
-                :cover-size="authorCoverSize"
-                :grid-gap="gridGap"
+                view-mode="list"
                 show-jump-rail-toggle
                 :show-jump-rails="showJumpRails"
-                :jump-rail-modes="['grid', 'list']"
-                :cover-shape="authorCoverShape"
+                :jump-rail-modes="['list']"
                 :row-density="authorRowDensity"
-                show-cover-fallback-toggle
-                :cover-fallback="authorCoverFallback"
-                :cover-size-min="72"
-                :cover-size-max="220"
-                :cover-size-step="4"
-                @update:cover-size="handleCoverSizeUpdate"
-                @update:grid-gap="handleGridGapUpdate"
                 @update:show-jump-rails="handleShowJumpRailsUpdate"
-                @update:cover-shape="handleCoverShapeUpdate"
                 @update:row-density="handleRowDensityUpdate"
-                @update:cover-fallback="handleCoverFallbackUpdate"
               />
             </template>
           </BrowseViewControls>
@@ -710,16 +648,7 @@ defineOptions({ name: 'AuthorsView' })
              search keystroke refetches constantly, and swapping rows for a skeleton
              on each one is a flicker, not a loading state. -->
         <div v-if="showSkeleton" class="pt-1" aria-hidden="true">
-          <div v-if="isGallery" class="grid" :style="gridStyle">
-            <div v-for="index in INITIAL_SKELETON_COUNT" :key="`author-skeleton-${index}`" class="flex flex-col gap-1.5">
-              <div
-                class="aspect-square w-full animate-pulse bg-muted/60"
-                :class="authorCoverShape === 'circle' ? 'rounded-full' : 'rounded-[10px]'"
-              />
-              <div class="h-3 w-3/4 animate-pulse rounded-xs bg-muted/50" />
-            </div>
-          </div>
-          <div v-else class="flex flex-col gap-1">
+          <div class="flex flex-col gap-1">
             <div v-for="index in INITIAL_SKELETON_COUNT" :key="`author-skeleton-row-${index}`" class="flex items-center gap-3 px-2 py-1">
               <div class="size-[30px] shrink-0 animate-pulse rounded-lg bg-muted/60" />
               <div class="h-3 w-40 max-w-[45%] animate-pulse rounded-xs bg-muted/50" />
@@ -751,36 +680,15 @@ defineOptions({ name: 'AuthorsView' })
               <span class="text-[10.5px] font-bold tabular-nums text-muted-foreground">{{ formatNumber(section.authors.length) }}</span>
             </h2>
 
-            <div v-if="isGallery" class="grid" :style="gridStyle">
-              <AuthorTile
-                v-for="author in section.authors"
-                :key="author.id"
-                :author="author"
-                :shape="authorCoverShape"
-                :cover-fallback="coverFallback"
-                :selection-mode="selectionMode"
-                :selected="isSelected(author.id)"
-                :can-refresh="canRefreshMetadata"
-                :can-delete="canDeleteAuthors"
-                :refreshing="isRefreshing(author.id)"
-                :deleting="deletingAuthorId === author.id"
-                @open="openAuthor"
-                @select="handleAuthorSelect(author.id, $event)"
-                @refresh="refreshSingleAuthorMetadata"
-                @delete="promptDeleteSingleAuthor"
-              />
-            </div>
-
             <!-- Column-major: an index is read down a column, so multi-column rows use
                  CSS columns. A grid would run A, B, C, D across the first row. -->
-            <div v-else class="[column-gap:0.875rem] @[40rem]/page:columns-2 @[68rem]/page:columns-3 @[94rem]/page:columns-4">
+            <div class="[column-gap:0.875rem] @[40rem]/page:columns-2 @[68rem]/page:columns-3 @[94rem]/page:columns-4">
               <AuthorIndexRow
                 v-for="author in section.authors"
                 :key="author.id"
                 class="[break-inside:avoid]"
                 :author="author"
                 :density="authorRowDensity"
-                :cover-fallback="coverFallback"
                 :max-book-count="maxBookCount"
                 :selection-mode="selectionMode"
                 :selected="isSelected(author.id)"

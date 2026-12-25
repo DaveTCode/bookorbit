@@ -382,7 +382,7 @@ describe('ReadingLogTab', () => {
     expect(lastCall).not.toContain('dateFrom=')
   })
 
-  it('offers a format filter only when the book has more than one format', async () => {
+  it('omits the format filter even when older books have multiple files', async () => {
     mocks.api.mockImplementation(routeApi({ sessions: [makeSession()] }))
     const single = mountTab(makeBook({ files: [makeBookFile({ id: 1, format: 'epub', filename: 'a.epub', absolutePath: '/a.epub' })] }))
     await flushPromises()
@@ -397,7 +397,7 @@ describe('ReadingLogTab', () => {
       }),
     )
     await flushPromises()
-    expect(multiple.find('select').exists()).toBe(true)
+    expect(multiple.find('select').exists()).toBe(false)
   })
 
   it('reloads the log and the attempts after a reading state reset', async () => {
@@ -878,14 +878,13 @@ describe('ReadingLogTab', () => {
       expect(dialogOpen()).toBe(false)
     })
 
-    it('offers the formats of the book, once each', async () => {
+    it('does not ask for a file format when adding a session', async () => {
       const files = [
         makeBookFile({ id: 1, format: 'epub', filename: 'a.epub', absolutePath: '/a.epub' }),
         makeBookFile({ id: 2, format: 'pdf', filename: 'a.pdf', absolutePath: '/a.pdf' }),
       ]
       await add(await mountLogged({}, { files }))
-      const options = [...(field('Format').element as unknown as HTMLSelectElement).options].map((option) => option.text)
-      expect(options).toEqual(['No specific format', 'EPUB', 'PDF'])
+      expect(hasField('Format')).toBe(false)
     })
 
     it('changes a session from its row with the page count of the book', async () => {

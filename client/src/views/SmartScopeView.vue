@@ -27,7 +27,7 @@ import { useSmartScopeKoboSync } from '@/features/smart-scope/composables/useSma
 import { usePageTitle } from '@/composables/usePageTitle'
 import { entityCount } from '@/lib/entity-count'
 import { cn } from '@/lib/utils'
-import { normalizeCoverAspectRatio, type CoverAspectRatio, type GroupRule, type SortSpec } from '@bookorbit/types'
+import type { GroupRule, SortSpec } from '@bookorbit/types'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -37,7 +37,6 @@ const smartScopeId = shallowRef(Number(route.params.id))
 const { smartScopes, loaded: smartScopesLoaded, error: smartScopesError, fetchSmartScopes, deleteSmartScope } = useSmartScopes()
 const smartScope = computed(() => smartScopes.value.find((l) => l.id === smartScopeId.value))
 const smartScopeNotFound = ref(false)
-const coverAspectRatio = computed<CoverAspectRatio>(() => normalizeCoverAspectRatio(smartScope.value?.coverAspectRatio))
 const scopeDefaultSort = computed<SortSpec[]>(() => (smartScope.value?.defaultSort?.length ? [...smartScope.value.defaultSort] : DEFAULT_SORT))
 // A scope's own default sort arrives with the scope, so nothing is asked for until it has loaded.
 const scopeQueryReady = ref(false)
@@ -46,11 +45,9 @@ const page = useBookListPage({
   viewType: 'smartScope',
   scopeId: smartScopeId,
   listEndpoint: (id) => `/api/v1/smart-scopes/${id}/books/query`,
-  bucketsEndpoint: (id) => `/api/v1/smart-scopes/${id}/books/jump-buckets`,
   listing: (id) => ({ kind: 'smartScope', id }),
   defaultSort: scopeDefaultSort,
   collapseScope: (id) => ({ smartScopeId: id }),
-  coverAspectRatio,
   enabled: scopeQueryReady,
   backupFilePrefix: 'smart-scope',
 })
@@ -169,7 +166,7 @@ async function retrySmartScopeLoad() {
     return
   }
   if (smartScope.value && page.booksError) {
-    page.resetBooks()
+    void page.pager.retry()
   }
 }
 
@@ -320,7 +317,7 @@ defineOptions({ name: 'SmartScopeView' })
             </button>
           </div>
 
-          <BookListContent :page="page" />
+          <BookListContent :page="page" :default-sort="page.defaultSortSpec" />
         </template>
       </main>
     </section>

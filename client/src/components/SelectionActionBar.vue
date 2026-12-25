@@ -34,7 +34,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import IgnoreCacheCheckbox from '@/features/metadata-cache/components/IgnoreCacheCheckbox.vue'
 import type { IgnoreCacheOptions } from '@/features/metadata-cache/lib/metadata-cache'
-import { usePublisherSearch, useSeriesNameSearch, useLanguageSearch } from '@/features/book/composables/useMetadataFieldSearch'
+import { usePublisherSearch, useSeriesNameSearch } from '@/features/book/composables/useMetadataFieldSearch'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,7 +139,6 @@ const { hasPermission, isDemoRestrictedAccount } = usePermissions()
 const { storyGuides, readAloud, supportsFeature } = useAppInfo()
 const { search: searchPublisher } = usePublisherSearch()
 const { search: searchSeriesName } = useSeriesNameSearch()
-const { search: searchLanguage } = useLanguageSearch()
 const confirmingDelete = ref(false)
 const deleteInput = ref('')
 const includeOtherEditions = ref(false)
@@ -216,7 +215,6 @@ const fieldValuePlaceholder = computed(() =>
 const typeaheadSearchFn = computed<((q: string) => Promise<string[]>) | null>(() => {
   if (bulkField.value === 'seriesName') return searchSeriesName
   if (bulkField.value === 'publisher') return searchPublisher
-  if (bulkField.value === 'language') return searchLanguage
   return null
 })
 

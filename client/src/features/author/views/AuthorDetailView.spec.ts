@@ -150,18 +150,6 @@ vi.mock('../composables/useAuthorMetadataPreview', () => ({
   }),
 }))
 
-const VirtualBookGridStub = defineComponent({
-  name: 'VirtualBookGrid',
-  props: {
-    books: {
-      type: Array,
-      required: true,
-    },
-  },
-  emits: ['action', 'update:book'],
-  template: '<div data-test="virtual-book-grid" />',
-})
-
 const DeleteBookDialogStub = defineComponent({
   name: 'DeleteBookDialog',
   props: {
@@ -241,7 +229,6 @@ async function mountView() {
         },
         DeleteBookDialog: DeleteBookDialogStub,
         EntityNotFound: true,
-        VirtualBookGrid: VirtualBookGridStub,
       },
     },
   })
@@ -532,11 +519,11 @@ describe('AuthorDetailView', () => {
     expect(wrapper.find('[data-test="author-match-sheet"]').exists()).toBe(false)
   })
 
-  it('deletes a book from the author grid menu action', async () => {
+  it('deletes a book from the author list menu action', async () => {
     const wrapper = await mountView()
 
-    const grid = wrapper.getComponent(VirtualBookGridStub)
-    await grid.vm.$emit('action', mocks.books.value[0], 'delete')
+    const row = wrapper.getComponent({ name: 'BookListRow' })
+    await row.vm.$emit('action', 'delete')
     await wrapper.vm.$nextTick()
 
     let dialog = wrapper.getComponent(DeleteBookDialogStub)

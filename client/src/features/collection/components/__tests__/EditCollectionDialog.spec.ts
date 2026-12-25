@@ -16,9 +16,6 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace: vi.fn<() => void>() }),
 }))
 
-const TALL_SHAPE = 'input[name="collection-grid-shape"][value="2/3"]'
-const SQUARE_SHAPE = 'input[name="collection-grid-shape"][value="1/1"]'
-
 function makeCollection(overrides: Partial<Collection> = {}): Collection {
   return {
     id: 4,
@@ -47,41 +44,21 @@ async function openDialog(coverAspectRatio: CoverAspectRatio) {
   return wrapper
 }
 
-describe('EditCollectionDialog grid shape (issue #1926)', () => {
+describe('EditCollectionDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockState.updateCollection.mockResolvedValue(undefined)
   })
 
-  it('opens on the collection shape and saves a newly picked one', async () => {
-    const wrapper = await openDialog('2/3')
-    expect((wrapper.find(TALL_SHAPE).element as HTMLInputElement).checked).toBe(true)
-
-    await wrapper.find(SQUARE_SHAPE).setValue(true)
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
-
-    expect(mockState.updateCollection).toHaveBeenCalledWith(4, 'Commute', 'Headphones', false, false, '1/1')
-    expect(wrapper.emitted('close')).toHaveLength(1)
-  })
-
-  it('keeps a square collection square when only other fields change', async () => {
+  it('preserves legacy shape metadata without offering a grid option', async () => {
     const wrapper = await openDialog('1/1')
-    expect((wrapper.find(SQUARE_SHAPE).element as HTMLInputElement).checked).toBe(true)
+    expect(wrapper.find('input[name="collection-grid-shape"]').exists()).toBe(false)
 
     await wrapper.find('input[type="text"]').setValue('Listening')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(mockState.updateCollection).toHaveBeenCalledWith(4, 'Listening', 'Headphones', false, false, '1/1')
-  })
-
-  it('labels the shape choices with the section heading', async () => {
-    const wrapper = await openDialog('2/3')
-
-    const fieldset = wrapper.find('fieldset')
-    const heading = wrapper.find(`#${fieldset.attributes('aria-labelledby')}`)
-    expect(heading.exists()).toBe(true)
-    expect(wrapper.findAll('input[name="collection-grid-shape"]')).toHaveLength(2)
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })

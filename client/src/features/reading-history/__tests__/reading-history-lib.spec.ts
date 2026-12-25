@@ -77,7 +77,7 @@ describe('reading history filters in the URL', () => {
     })
   })
 
-  it('round-trips every filter and leaves defaults out of the URL', () => {
+  it('round-trips active filters and drops the retired cover wall from URLs', () => {
     const filters = filtersFromQuery(
       { year: '2024', q: '3', outcomes: 'completed,abandoned', sort: 'oldest', book: '42', library: '3', search: 'harry', view: 'covers' },
       2026,
@@ -90,7 +90,6 @@ describe('reading history filters in the URL', () => {
       bookId: 42,
       libraryId: 3,
       search: 'harry',
-      view: 'covers',
     })
     expect(queryFromFilters(filters, 2026)).toEqual({
       year: '2024',
@@ -100,11 +99,10 @@ describe('reading history filters in the URL', () => {
       book: '42',
       library: '3',
       search: 'harry',
-      view: 'covers',
     })
     expect(
       queryFromFilters(
-        { ...filters, year: 2026, quarter: null, outcomes: ['completed'], sort: 'newest', bookId: null, libraryId: null, search: '', view: 'list' },
+        { ...filters, year: 2026, quarter: null, outcomes: ['completed'], sort: 'newest', bookId: null, libraryId: null, search: '' },
         2026,
       ),
     ).toEqual({})

@@ -1,11 +1,22 @@
 import { editionLabel, editionLabels, sortEditions, type BookCard, type BookDetail, type LinkedBookSummary } from '@bookorbit/types'
 import { getBookMediaKind } from '@bookorbit/types'
+import { i18n } from '@/i18n'
+import { formatPercent } from '@/i18n/formatters'
 
 /** One edition of the work a book page belongs to, ready to draw. */
 export interface EditionEntry {
   summary: LinkedBookSummary
   label: string
   current: boolean
+}
+
+export function editionAriaLabel({ label, summary }: EditionEntry): string {
+  const { t } = i18n.global
+  const parts = [t('book.editions.table.titleInLibrary', { title: label, library: summary.libraryName })]
+  if (summary.status === 'missing') parts.push(t('book.editions.table.missing'))
+  else if (summary.progress?.finished) parts.push(t('book.editions.table.finished'))
+  else if (summary.progress) parts.push(t('book.detail.files.percentRead', { percent: formatPercent(summary.progress.percentage / 100) }))
+  return parts.join(', ')
 }
 
 /**

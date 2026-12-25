@@ -8,7 +8,6 @@ import { useSmartScopes } from '@/features/smart-scope/composables/useSmartScope
 import BookFilterBuilder from '@/features/book/components/BookFilterBuilder.vue'
 import BookSortBuilder from '@/features/book/components/BookSortBuilder.vue'
 import IconPicker from '@/components/IconPicker.vue'
-import GridShapePicker from '@/features/book/components/GridShapePicker.vue'
 
 const { t } = useI18n()
 
@@ -258,19 +257,6 @@ async function save() {
                 />
               </button>
             </div>
-          </div>
-
-          <!-- Grid shape card -->
-          <div class="rounded-lg border border-border bg-background p-5 flex flex-col gap-4">
-            <h3 id="smart-scope-grid-shape-title" class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {{ t('book.gridShape.title') }}
-            </h3>
-            <GridShapePicker
-              v-model="draftCoverAspectRatio"
-              name="smart-scope-grid-shape"
-              aria-labelledby="smart-scope-grid-shape-title"
-              class="sm:grid-cols-2"
-            />
           </div>
 
           <!-- Filters card -->

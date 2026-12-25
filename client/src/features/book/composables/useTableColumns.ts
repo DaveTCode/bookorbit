@@ -20,7 +20,7 @@ import {
 export type { ColumnId, CellType, ColumnDef }
 export { LOCK_ROW_COLUMN_DEF, COLUMN_DEFS, COLUMN_DEF_MAP, DEFAULT_ORDER, DEFAULT_HIDDEN, DEFAULT_WIDTHS }
 
-const FIXED_WIDTH_COLUMN_IDS = new Set<string>(['cover', 'read'])
+const FIXED_WIDTH_COLUMN_IDS = new Set<string>(['read'])
 
 function resolveColumnWidth(id: string, fallback: number, userWidths: Record<string, number>): number {
   if (FIXED_WIDTH_COLUMN_IDS.has(id)) return fallback

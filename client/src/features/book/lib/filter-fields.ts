@@ -166,27 +166,13 @@ export const FILTER_FIELD_ICONS: Record<StaticRuleField, Component> = {
 export const FILTER_FIELD_GROUPS: { key: Exclude<FilterGroupKey, 'custom'>; fields: StaticRuleField[] }[] = [
   {
     key: 'book',
-    fields: [
-      'title',
-      'author',
-      'authorGender',
-      'narrator',
-      'series',
-      'seriesIndex',
-      'storyArc',
-      'genre',
-      'tag',
-      'publisher',
-      'language',
-      'description',
-      'isbn',
-    ],
+    fields: ['title', 'author', 'authorGender', 'narrator', 'series', 'seriesIndex', 'storyArc', 'genre', 'tag', 'publisher', 'description', 'isbn'],
   },
   { key: 'reading', fields: ['readStatus', 'readProgress', 'rating', 'startedAt', 'finishedAt', 'seriesStatus'] },
   { key: 'cawpile', fields: [...CAWPILE_RULE_FIELDS] },
   {
     key: 'library',
-    fields: ['library', 'collection', 'format', 'fileSize', 'pageCount', 'addedAt', 'fileAvailability', 'cover', 'audioCover'],
+    fields: ['library', 'collection', 'fileSize', 'pageCount', 'addedAt', 'fileAvailability'],
   },
   {
     key: 'metadata',

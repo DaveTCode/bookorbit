@@ -270,7 +270,7 @@ describe('BookTableReadButtonCell', () => {
   it('opens the primary readable file in peek mode from the peek button', async () => {
     routerPush.mockReset()
     const wrapper = mountReadButton(makeBook([{ id: 1, format: 'epub', role: 'primary', sizeBytes: null }]))
-    const peekButton = wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'Peek EPUB e-book')
+    const peekButton = wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'Peek')
     expect(peekButton).toBeTruthy()
     await peekButton!.trigger('click')
     expect(routerPush).toHaveBeenCalledWith({
@@ -284,7 +284,7 @@ describe('BookTableReadButtonCell', () => {
     routerPush.mockReset()
     const wrapper = mountReadButton(makeBook([{ id: 1, format: 'm4b', role: 'primary', sizeBytes: null }]))
 
-    await wrapper.get('button[aria-label="Peek M4B audiobook"]').trigger('click')
+    await wrapper.get('button[aria-label="Peek"]').trigger('click')
     expect(routerPush).toHaveBeenCalledWith({ name: 'reader', params: { bookId: 42, fileId: 1 }, query: { format: 'm4b', mode: 'peek' } })
   })
 

@@ -167,11 +167,12 @@ describe('SeriesView', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the card view by default', async () => {
+  it('ignores the former card view preference', async () => {
+    mocks.storageValues['bookorbit:seriesViewMode'] = 'cards'
     const wrapper = await mountView()
 
-    expect(wrapper.findComponent(SeriesGridCard).exists()).toBe(true)
-    expect(wrapper.findComponent(SeriesIndexTable).exists()).toBe(false)
+    expect(wrapper.findComponent(SeriesGridCard).exists()).toBe(false)
+    expect(wrapper.findComponent(SeriesIndexTable).exists()).toBe(true)
   })
 
   it('renders the list view when that is the stored preference', async () => {

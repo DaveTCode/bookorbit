@@ -106,7 +106,7 @@ describe('StatisticsBooksView', () => {
     expect(options.enabled?.value).toBe(true)
     expect(options.collapseScope('shared')).toEqual({ statisticsPages: true })
     expect(options.listEndpoint('shared')).toBe('/api/v1/statistics/books/query?lens=missing%3Apages&libraryIds=1&libraryIds=2')
-    expect(options.bucketsEndpoint('shared')).toBe('/api/v1/statistics/books/jump-buckets?lens=missing%3Apages&libraryIds=1&libraryIds=2')
+    expect(options).not.toHaveProperty('bucketsEndpoint')
 
     const row = wrapper.get('[data-testid="page-title-row"]')
     expect(row.get('h1').text()).toBe('Missing a page count')

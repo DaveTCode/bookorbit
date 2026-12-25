@@ -225,6 +225,8 @@ export type BookSeriesMembership = {
   kind?: SeriesKind;
 };
 
+export const BOOK_DESCRIPTION_PREVIEW_LENGTH = 512;
+
 export type BookCard = {
   id: number;
   libraryId?: number;
@@ -232,6 +234,8 @@ export type BookCard = {
   /** The frame of the cover the book shows by default, which follows its primary file's medium rather than its library. A read-along EPUB takes its library's shape. */
   coverAspectRatio: CoverAspectRatio;
   title: string | null;
+  /** Bounded metadata excerpt for browse rows, not the editable description. */
+  description?: string | null;
   authors: string[];
   seriesId?: number | null;
   seriesName: string | null;

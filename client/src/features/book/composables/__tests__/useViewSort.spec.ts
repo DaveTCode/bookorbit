@@ -18,6 +18,20 @@ beforeEach(() => {
 })
 
 describe('useViewSort', () => {
+  it('retains supported sort levels when restoring old catalog preferences', () => {
+    mockStorage.set(
+      'bookorbit:sort:library:3',
+      JSON.stringify([
+        { field: 'language', dir: 'asc' },
+        { field: 'addedAt', dir: 'desc' },
+        { field: 'format', dir: 'asc' },
+      ]),
+    )
+    const sort = ref<SortSpec[]>([])
+    useViewSort(sort, 'library', ref(3))
+    expect(sort.value).toEqual([{ field: 'addedAt', dir: 'desc' }])
+  })
+
   it('initializes with default sort when no stored value', () => {
     const sort = ref([{ field: 'title' as const, dir: 'asc' as const }])
     const entityId = ref<number | null>(1)

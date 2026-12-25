@@ -1,4 +1,5 @@
 import type { BookCard, BookDetail, BookFileRef } from '@bookorbit/types'
+import { BOOK_DESCRIPTION_PREVIEW_LENGTH } from '@bookorbit/types'
 import type { ColumnId } from '@/features/book/composables/useTableColumns'
 import { highestCommunityRating } from './community-rating'
 import { primarySeriesUnit, primarySeriesVolumeIndex } from '@/features/series/lib/series-unit-label'
@@ -19,6 +20,7 @@ export function mergeBookCardWithDetail(book: BookCard, detail: BookDetail): Boo
     libraryId: detail.libraryId,
     status: detail.status,
     title: detail.title,
+    description: detail.description?.slice(0, BOOK_DESCRIPTION_PREVIEW_LENGTH) ?? null,
     subtitle: detail.subtitle,
     isbn13: detail.isbn13,
     publisher: detail.publisher,
@@ -39,6 +41,7 @@ export function mergeBookCardWithDetail(book: BookCard, detail: BookDetail): Boo
     communityRating: highestCommunityRating(detail.communityRatings),
     authors: detail.authors.map((author) => author.name),
     genres: detail.genres,
+    tags: detail.tags,
     files: detail.files.map(toBookFileRef),
     readStatus: detail.readStatus,
     metadataScore: detail.metadataScore,

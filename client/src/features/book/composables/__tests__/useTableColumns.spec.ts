@@ -197,12 +197,14 @@ describe('useTableColumns', () => {
     expect(allColumns.value.find((c) => c.id === 'read')?.defaultWidth).toBe(before)
   })
 
-  it('setColumnWidth ignores fixed-width cover column', () => {
-    const { visibleColumns, setColumnWidth } = useTableColumns('library')
-    const before = visibleColumns.value.find((c) => c.id === 'cover')!.defaultWidth
-    setColumnWidth('cover', before + 200)
-    const after = visibleColumns.value.find((c) => c.id === 'cover')!.defaultWidth
-    expect(after).toBe(before)
+  it('drops obsolete columns from saved layouts and imported presets', () => {
+    const legacy = { columnOrder: ['cover', 'title', 'language', 'format'], hiddenColumns: [], columnWidths: { cover: 48 } }
+    mockStorage['bookorbit:tableLayout:library'] = JSON.stringify(legacy)
+    const { allColumns, setLayout } = useTableColumns('library')
+    const ids = () => allColumns.value.map((column) => column.id)
+    expect(ids()[0]).toBe('title')
+    setLayout(legacy)
+    for (const field of ['cover', 'format', 'language']) expect(ids()).not.toContain(field)
   })
 
   it('persists layout to localStorage', async () => {
@@ -234,10 +236,10 @@ describe('useTableColumns', () => {
     const lib = useTableColumns('library')
     const col = useTableColumns('collection')
 
-    lib.toggleColumn('language')
+    lib.toggleColumn('subtitle')
 
-    expect(lib.allColumns.value.find((c) => c.id === 'language')?.visible).toBe(true)
-    expect(col.allColumns.value.find((c) => c.id === 'language')?.visible).toBe(COLUMN_DEFS.find((c) => c.id === 'language')!.defaultVisible)
+    expect(lib.allColumns.value.find((c) => c.id === 'subtitle')?.visible).toBe(true)
+    expect(col.allColumns.value.find((c) => c.id === 'subtitle')?.visible).toBe(false)
   })
 
   it('resetLayout restores all defaults and removes custom overrides', async () => {
@@ -280,11 +282,9 @@ describe('useTableColumns', () => {
     expect(title?.pinned).toBeNull()
   })
 
-  it('maps language and reading progress columns to explicit sort fields', () => {
-    const language = COLUMN_DEFS.find((column) => column.id === 'language')
+  it('maps reading progress to its explicit sort field', () => {
     const readingProgress = COLUMN_DEFS.find((column) => column.id === 'readingProgress')
 
-    expect(language?.sortField).toBe('language')
     expect(readingProgress?.sortField).toBe('readProgress')
   })
 
@@ -293,14 +293,14 @@ describe('useTableColumns', () => {
 
     setLayout({
       columnOrder: ['title', ...ALL_IDS.filter((id) => id !== 'title')],
-      hiddenColumns: ['authors', 'language'],
+      hiddenColumns: ['authors', 'publishedYear'],
       columnWidths: { title: 720 },
     })
     await nextTick()
 
     expect(allColumns.value[0]?.id).toBe('title')
     expect(allColumns.value.find((column) => column.id === 'authors')?.visible).toBe(false)
-    expect(allColumns.value.find((column) => column.id === 'language')?.visible).toBe(false)
+    expect(allColumns.value.find((column) => column.id === 'publishedYear')?.visible).toBe(false)
     expect(visibleColumns.value.find((column) => column.id === 'title')?.defaultWidth).toBe(720)
   })
 

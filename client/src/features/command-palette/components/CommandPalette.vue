@@ -10,10 +10,7 @@ import BookDockStatusBadge from '@/features/book-dock/components/BookDockStatusB
 import { displayTitle } from '@/features/book-dock/lib/file-display'
 import AppIcon from '@/components/AppIcon.vue'
 import AuthorPortrait from '@/features/author/components/AuthorPortrait.vue'
-import BookCoverImage from '@/features/book/components/BookCoverImage.vue'
-import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import { cardEditionCount } from '@/features/book/lib/book-editions'
-import { bookFormatEntries } from '@/features/book/lib/book-formats'
 import BookUploadModal from '@/features/library/components/BookUploadModal.vue'
 import { useOpenInNewTab } from '@/composables/useOpenInNewTab'
 import { formatNumber, formatPercent } from '@/i18n/formatters'
@@ -220,12 +217,6 @@ function bookSubtitle(item: PaletteItem) {
   return item.book.authors.join(', ')
 }
 
-function seriesCoverVersion(item: PaletteItem) {
-  if (item.kind !== 'series') return undefined
-  const [leadBookId] = item.series.coverBookIds
-  return leadBookId === undefined ? undefined : item.series.coverVersionByBookId?.[leadBookId]
-}
-
 function seriesCountLabel({ kind, bookCount }: SeriesSummary) {
   return kind === 'periodical' ? t('magazines.issueCount', { count: bookCount }) : t('components.appHeader.bookCount', { count: bookCount })
 }
@@ -247,7 +238,6 @@ function seriesLabel(item: PaletteItem) {
   })
 }
 
-/** A result that stands for several editions says so; its format chips show only the edition it opens. */
 function editionCountLabel(item: PaletteItem) {
   if (item.kind !== 'book') return ''
   const count = cardEditionCount(item.book)
@@ -258,7 +248,6 @@ function progressOf(item: PaletteItem) {
   return item.kind === 'reading' ? Math.round(item.book.readingProgress ?? 0) : 0
 }
 
-/** Cover rows need their height; icon-only rows (places, actions) sit tighter so lists scan quickly. */
 function rowSizeClass(item: PaletteItem) {
   if (item.kind === 'more') return 'py-1.5'
   if (item.kind === 'place' || item.kind === 'action') return 'min-h-9 py-1'
@@ -388,13 +377,6 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
               @auxclick="handleItemAuxClick(item, $event)"
             >
               <template v-if="item.kind === 'book' || item.kind === 'reading'">
-                <BookCoverImage
-                  :book-id="item.book.id"
-                  type="thumbnail"
-                  :version="item.book.coverVersion"
-                  class="h-12 w-8 shrink-0 rounded-[2px] bg-muted object-cover"
-                  alt=""
-                />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[14px] font-medium text-foreground">
                     <template v-for="(seg, i) in segments(item.book.title)" :key="i">
@@ -419,14 +401,6 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
                     <span class="block h-full rounded-full bg-primary" :style="{ width: `${progressOf(item)}%` }" />
                   </span>
                   {{ formatPercent(progressOf(item) / 100) }}
-                </span>
-                <span v-else class="flex shrink-0 gap-1">
-                  <BookFormatChip
-                    v-for="entry in bookFormatEntries(item.book.files)"
-                    :key="entry.key"
-                    :format-key="entry.key"
-                    class="gap-0.5 rounded-xs px-1 py-0.5 text-[11px]"
-                  />
                 </span>
               </template>
 
@@ -470,17 +444,6 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
               </template>
 
               <template v-else-if="item.kind === 'series'">
-                <span class="relative h-12 w-8 shrink-0">
-                  <span class="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-[2px] border border-border bg-muted" aria-hidden="true" />
-                  <BookCoverImage
-                    v-if="item.series.coverBookIds[0]"
-                    :book-id="item.series.coverBookIds[0]"
-                    :version="seriesCoverVersion(item)"
-                    type="thumbnail"
-                    class="relative h-12 w-8 rounded-[2px] bg-muted object-cover"
-                    alt=""
-                  />
-                </span>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[14px] font-medium text-foreground">
                     <template v-for="(seg, i) in segments(item.series.name)" :key="i">

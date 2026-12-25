@@ -40,3 +40,9 @@ This is a modified version of BookOrbit and is not an official BookOrbit release
 Lit integrates upstream main while retaining indexed library browsing,
 page-first taxonomy queries, exact/community ratings and native-platform
 browser builds alongside upstream CAWPILE ratings and story guide marks.
+
+Lit fork modification notice, 2026-12-25:
+This is a modified version of BookOrbit and is not an official BookOrbit release.
+Lit unifies library and Smart Scope browsing in paged lists and tables,
+adds story descriptions and tags to rows, and removes cover-based views
+and redundant book language and file format controls.

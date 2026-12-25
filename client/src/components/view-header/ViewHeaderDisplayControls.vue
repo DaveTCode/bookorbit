@@ -9,8 +9,8 @@ const { t } = useI18n()
 withDefaults(
   defineProps<{
     viewMode: BookViewMode
-    coverSize: number
-    gridGap: number
+    coverSize?: number
+    gridGap?: number
     showJumpRailToggle?: boolean
     showJumpRails?: boolean
     /** View modes the rail actually applies to. Books only rail in grid; authors do both. */
@@ -102,7 +102,7 @@ function handleShowJumpRailsChange(event: Event) {
     </div>
 
     <template v-if="viewMode !== 'table'">
-      <div class="space-y-1.5">
+      <div v-if="viewMode === 'grid'" class="space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-xs text-muted-foreground">{{ t('components.viewHeader.displayControls.coverSize') }}</span>
           <span class="text-xs font-medium tabular-nums text-foreground">{{ coverSize }}px</span>
@@ -122,7 +122,7 @@ function handleShowJumpRailsChange(event: Event) {
         />
       </div>
 
-      <div class="space-y-1.5">
+      <div v-if="viewMode === 'grid'" class="space-y-1.5">
         <div class="flex items-center justify-between">
           <span class="text-xs text-muted-foreground">{{ t('components.viewHeader.displayControls.gridGap') }}</span>
           <span class="text-xs font-medium tabular-nums text-foreground">{{ gridGap }}px</span>

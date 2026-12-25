@@ -108,7 +108,7 @@ describe('useMetadataDiff', () => {
     expect(field(diff, 'title')).toMatchObject({ kind: 'minor', minorReason: 'capitalization' })
     expect(field(diff, 'authors')?.kind).toBe('same')
     expect(field(diff, 'publisher')?.kind).toBe('change')
-    expect(field(diff, 'language')).toMatchObject({ kind: 'minor', minorReason: 'languageCode' })
+    expect(field(diff, 'language')).toBeUndefined()
     expect(field(diff, 'goodreadsId')?.kind).toBe('fill')
   })
 

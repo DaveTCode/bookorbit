@@ -22,7 +22,7 @@ import { formatNumber } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { SHARED_VIEW_SCOPE } from '@/lib/view-scope'
 import { useLensSummary } from '../composables/useLensSummary'
-import { lensBooksEndpoint, lensJumpBucketsEndpoint, lensListing, parseLensAddress } from '../lib/lens-address'
+import { lensBooksEndpoint, lensListing, parseLensAddress } from '../lib/lens-address'
 import { lensFilterParts, lensIcon, lensTitle } from '../lib/lens-text'
 import { lensLibrariesLabel } from '../lib/libraries-label'
 
@@ -46,7 +46,6 @@ const page = useBookListPage({
   viewType: 'statistics',
   scopeId: shallowRef<typeof SHARED_VIEW_SCOPE>(SHARED_VIEW_SCOPE),
   listEndpoint: () => (address ? lensBooksEndpoint(address) : ''),
-  bucketsEndpoint: () => (address ? lensJumpBucketsEndpoint(address) : ''),
   listing: () => (address ? lensListing(address) : null),
   collapseScope: () => ({ statisticsPages: true }),
   enabled: ref(address !== null),

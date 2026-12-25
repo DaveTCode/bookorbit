@@ -5,8 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type { BookDetail } from '@bookorbit/types'
 import { formatBytes } from '@/lib/formatting'
 import { formatNumber } from '@/i18n/formatters'
-import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
-import { bookFormatEntries, formatKeyName, type BookFormatEntry } from '@/features/book/lib/book-formats'
+import { bookFormatEntries, type BookFormatEntry } from '@/features/book/lib/book-formats'
 import { progressPercentLabel } from '@/features/book/lib/progress-percent'
 
 export interface EditionProgress {
@@ -46,7 +45,6 @@ const rows = computed(() => bookFormatEntries(props.book.files, props.book.forma
 
 const visibleRows = computed(() => rows.value.slice(0, props.maxRows))
 const hiddenCount = computed(() => Math.max(0, rows.value.length - visibleRows.value.length))
-const totalBytes = computed(() => rows.value.reduce((total, row) => total + row.sizeBytes, 0))
 
 function progressFor(row: BookFormatEntry): EditionProgress | null {
   return props.progress.find((entry) => entry.key === row.key) ?? null
@@ -70,23 +68,16 @@ function rowMeasure(row: BookFormatEntry): string {
 </script>
 
 <template>
-  <section class="rounded-xl border border-border bg-card px-3.5 py-3" :aria-label="t('book.detail.details.formatsCard')">
+  <section class="rounded-xl border border-border bg-card px-3.5 py-3" :aria-label="t('book.detail.details.activityProgress')">
     <div class="flex items-baseline gap-2">
       <h3 class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {{ t('book.detail.details.formatsCard') }}
+        {{ t('book.detail.details.activityProgress') }}
       </h3>
-      <p class="ml-auto text-[11px] tabular-nums text-muted-foreground">
-        {{ t('book.detail.details.editionsSummary', { count: rows.length, size: formatBytes(totalBytes) }) }}
-      </p>
     </div>
 
     <ul class="mt-2.5 flex flex-col gap-2">
       <li v-for="row in visibleRows" :key="row.key" class="flex items-center gap-2.5">
-        <BookFormatChip
-          :format-key="row.key"
-          :primary="row.primary"
-          class="h-5 min-w-13 shrink-0 justify-center rounded-md px-1.5 text-[10px] leading-none tracking-wider"
-        />
+        <span v-if="rows.length > 1" class="truncate text-xs">{{ t('book.quickView.fileNumber', { id: row.files[0]?.id }) }}</span>
 
         <template v-if="progressFor(row)">
           <span class="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
@@ -110,7 +101,7 @@ function rowMeasure(row: BookFormatEntry): string {
           v-if="progressFor(row)?.resetFileId != null"
           type="button"
           class="inline-flex size-5 shrink-0 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          :aria-label="t('book.detail.details.resetEditionProgress', { format: formatKeyName(row.key) })"
+          :aria-label="t('book.detail.details.resetEditionProgress', { format: t('book.quickView.fileNumber', { id: row.files[0]?.id }) })"
           :disabled="isResetting(row)"
           @click="handleReset(row)"
         >
@@ -120,11 +111,8 @@ function rowMeasure(row: BookFormatEntry): string {
     </ul>
 
     <p v-if="hiddenCount > 0" class="mt-2 text-[11px] text-muted-foreground">
-      {{ t('book.detail.details.moreFormats', { count: hiddenCount }) }}
+      {{ t('book.detail.editMetadata.fileCount', { count: hiddenCount }) }}
     </p>
-
-    <!-- What this book could still have: a format another feature can offer to fetch. -->
-    <slot name="missing" />
 
     <div class="mt-2.5 flex items-baseline gap-2 border-t border-border pt-2">
       <p class="text-[11px] text-muted-foreground">{{ t('book.detail.details.filesOnDisk') }}</p>

@@ -60,7 +60,7 @@ import { useMetadataLocks } from '../../../composables/useMetadataLocks'
 import { useAuthorSearch } from '../../../composables/useAuthorSearch'
 import { useNarratorSearch } from '../../../composables/useNarratorSearch'
 import { useGenreSearch, useTagSearch } from '../../../composables/useTagSearch'
-import { usePublisherSearch, useSeriesNameSearch, useLanguageSearch } from '../../../composables/useMetadataFieldSearch'
+import { usePublisherSearch, useSeriesNameSearch } from '../../../composables/useMetadataFieldSearch'
 import InputWithSuggestions from '@/components/ui/InputWithSuggestions.vue'
 import { RATING_STARS, getRatingStarClass } from '@/features/book/lib/rating-stars'
 import { buildFileMetadataPatch } from '@/features/book/lib/file-metadata-patch'
@@ -70,7 +70,7 @@ import { diagnosticsFallbackProviders } from '@/features/metadata-cache/lib/meta
 import { filterProviderIdFields, isProviderIdFieldAvailable, isProviderIdFormField } from '@/features/book/lib/provider-id-fields'
 import { formatCommunityRatingLine } from '@/features/book/lib/community-rating'
 import { coverFieldMedium, coverLockField } from '@/features/book/lib/cover-slots'
-import { formatLanguageName, formatList, formatNumber } from '@/i18n/formatters'
+import { formatNumber } from '@/i18n/formatters'
 import { useMetadataReminders } from '@/features/metadata-reminders/composables/useMetadataReminders'
 import { missingMetadataFields } from '@/features/metadata-reminders/lib/missing-metadata'
 import MetadataReminderSheet from '@/features/metadata-reminders/components/MetadataReminderSheet.vue'
@@ -136,14 +136,9 @@ const COMIC_FIELD_MAP = {
 const primaryFile = computed(() => getPrimaryBookFile(props.book.files))
 const isPrimaryComic = computed(() => primaryFile.value?.format != null && isComicFormat(primaryFile.value.format))
 const fileWriteStatus = computed(() => props.book.fileWriteStatus ?? null)
-const fileWriteWritableFormats = computed(() => fileWriteStatus.value?.writableFormats ?? [])
 const fileWriteFieldLabels = computed(() => (fileWriteStatus.value?.writableFields ?? []).map((field) => BOOK_FILE_WRITE_FIELD_LABELS[field]))
 const fileWriteFieldCountLabel = computed(() => t('book.detail.editMetadata.fieldCount', { count: fileWriteFieldLabels.value.length }))
-const fileWriteTargetSummary = computed(() => {
-  const formats = fileWriteWritableFormats.value
-  if (formats.length === 0) return t('book.detail.editMetadata.bookFilesTarget')
-  return t('book.detail.editMetadata.formatFilesTarget', { formats: formatWritableFormatList(formats) })
-})
+const fileWriteTargetSummary = computed(() => t('book.detail.editMetadata.bookFilesTarget'))
 const fileWriteManualDisabledReasonLabel = computed(() => {
   if (props.book.libraryReadOnly) return t('library.readOnly.reason')
   if (!primaryFile.value) return t('book.detail.editMetadata.noPrimaryFile')
@@ -209,11 +204,7 @@ function hasComicValues(values: readonly unknown[]): boolean {
 }
 
 const sortTitleId = useId()
-const sortTitleSourceLabel = computed(() =>
-  sortTitle.value.language
-    ? t('titleSorting.generatedWithLanguage', { language: formatLanguageName(sortTitle.value.language) })
-    : t(`titleSorting.source.${sortTitle.value.source}`),
-)
+const sortTitleSourceLabel = computed(() => t(`titleSorting.source.${sortTitle.value.source}`))
 const {
   lockedFields,
   updating: updatingLocks,
@@ -237,7 +228,6 @@ const { search: searchGenres } = useGenreSearch()
 const { search: searchTags } = useTagSearch()
 const { search: searchPublisher } = usePublisherSearch()
 const { search: searchSeriesName } = useSeriesNameSearch()
-const { search: searchLanguage } = useLanguageSearch()
 const searchComicMetadata = async (q: string): Promise<string[]> => (q.trim() ? [] : [])
 
 const coverPanel = ref<InstanceType<typeof CoverEditorPanel> | null>(null)
@@ -513,10 +503,6 @@ function setHoverRating(star: number) {
 
 function clearHoverRating() {
   hoverRating.value = null
-}
-
-function formatWritableFormatList(formats: string[]): string {
-  return formatList(formats.map((format) => format.toUpperCase()))
 }
 
 function toggleComicSection() {
@@ -1406,23 +1392,6 @@ function handleCoverChanged(medium: CoverMedium | null) {
             </header>
             <div class="flex flex-1 flex-col gap-2.5 p-2.5">
               <div class="@container grid grid-cols-2 gap-2.5">
-                <MetadataFieldLabel
-                  class="col-span-2"
-                  :label="t('book.detail.editMetadata.languageLabel')"
-                  field="language"
-                  :locked="isLocked('language')"
-                  :is-updating="isUpdatingLock"
-                  @toggle="handleLockToggle"
-                >
-                  <InputWithSuggestions
-                    v-model="form.language"
-                    :search-fn="searchLanguage"
-                    :disabled="isLocked('language')"
-                    :maxlength="10"
-                    :class="controlClass(!form.language)"
-                  />
-                </MetadataFieldLabel>
-
                 <MetadataFieldLabel
                   v-if="isIssue"
                   class="col-span-2"

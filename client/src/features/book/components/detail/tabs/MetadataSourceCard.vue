@@ -5,7 +5,7 @@ import { FileCheck, FileX } from '@lucide/vue'
 import { getPrimaryBookFile, type BookDetail } from '@bookorbit/types'
 import { formatBytes } from '@/lib/formatting'
 import { formatRelativeFromNow } from '@/i18n/formatters'
-import { fileFormatKey, formatKeyName, rankedContentFiles } from '@/features/book/lib/book-formats'
+import { rankedContentFiles } from '@/features/book/lib/book-formats'
 
 const props = defineProps<{ book: BookDetail }>()
 
@@ -17,11 +17,6 @@ const writeStatus = computed(() => props.book.fileWriteStatus ?? null)
 const writeEnabled = computed(() => writeStatus.value?.enabled === true)
 const writableFieldCount = computed(() => writeStatus.value?.writableFields?.length ?? 0)
 const lastWritten = computed(() => (props.book.lastWrittenAt ? formatRelativeFromNow(new Date(props.book.lastWrittenAt)) : null))
-
-function formatLabel(file: BookDetail['files'][number]): string {
-  const key = fileFormatKey(file)
-  return key ? formatKeyName(key) : t('book.detail.editMetadata.unknownFormat')
-}
 </script>
 
 <template>
@@ -42,9 +37,6 @@ function formatLabel(file: BookDetail['files'][number]): string {
       <template v-if="primaryFile">
         <dt class="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">{{ t('book.detail.editMetadata.primaryRow') }}</dt>
         <dd class="flex min-w-0 items-center justify-end gap-1.5">
-          <span class="shrink-0 rounded-xs bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-primary">
-            {{ formatLabel(primaryFile) }}
-          </span>
           <span class="truncate text-muted-foreground">{{ formatBytes(primaryFile.sizeBytes) }}</span>
         </dd>
       </template>
@@ -65,7 +57,7 @@ function formatLabel(file: BookDetail['files'][number]): string {
 
       <template v-for="file in otherFiles" :key="file.id">
         <dt class="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase" :title="file.filename ?? undefined">
-          {{ formatLabel(file) }}
+          {{ file.filename ?? t('book.quickView.fileNumber', { id: file.id }) }}
         </dt>
         <dd class="truncate text-right text-muted-foreground">{{ formatBytes(file.sizeBytes) }}</dd>
       </template>

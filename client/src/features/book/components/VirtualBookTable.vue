@@ -20,7 +20,7 @@ import { useTableCoverDialog } from '@/features/book/composables/useTableCoverDi
 import KeyboardShortcutOverlay from './KeyboardShortcutOverlay.vue'
 import { useAuthorSearch } from '@/features/book/composables/useAuthorSearch'
 import { useGenreSearch, useTagSearch } from '@/features/book/composables/useTagSearch'
-import { usePublisherSearch, useSeriesNameSearch, useLanguageSearch } from '@/features/book/composables/useMetadataFieldSearch'
+import { usePublisherSearch, useSeriesNameSearch } from '@/features/book/composables/useMetadataFieldSearch'
 import { useRefreshMetadata } from '@/features/book/composables/useRefreshMetadata'
 import { useRefreshingBooks } from '@/features/book/composables/useRefreshingBooks'
 import { useBookRefreshFeedback } from '@/features/book/composables/useBookRefreshFeedback'
@@ -135,7 +135,6 @@ const { search: searchTags } = useTagSearch()
 const { search: searchNarrators } = useNarratorSearch()
 const { search: searchPublisher } = usePublisherSearch()
 const { search: searchSeriesName } = useSeriesNameSearch()
-const { search: searchLanguage } = useLanguageSearch()
 const { refreshWithFeedback } = useRefreshMetadata()
 const { isRefreshing } = useRefreshingBooks()
 const refreshFeedback = useBookRefreshFeedback()
@@ -213,7 +212,6 @@ function getTextCellOpenLinkLabel(book: BookCard, colId: string): string | null 
 function getTextSearchFn(colId: string): ((q: string) => Promise<string[]>) | undefined {
   if (colId === 'publisher') return searchPublisher
   if (colId === 'seriesName') return searchSeriesName
-  if (colId === 'language') return searchLanguage
   return undefined
 }
 

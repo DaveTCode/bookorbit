@@ -8,6 +8,8 @@
 
 Lit already shipped `0185_taxonomy_summaries`. The upstream migrations `0185` through `0192` follow it as `0186` through `0193`, with original SQL and timestamps. Preserve that lineage in future updates. The title-order migration builds stored keys and indexes across the catalog: before a separately authorized deployment, back up the database, allow for table rewrites and schedule downtime for writes. The stable-release automation policy is unchanged.
 
+**2026-12-25 (Lit 0.5.0):** Library and Smart Scope results share list and table controls. Keep browsing bounded to 100 stories per page, with indexed cursors for unfolded ascending library titles and page offsets for other queries. Story rows use tags and a description excerpt from the listing response, not per-story detail requests. Old grid preferences fall back to the list. This update requires no new database migration over Lit 0.4.0.
+
 ## Remotes and readiness
 
 In a new clone of `https://github.com/DaveTCode/bookorbit.git`, run:

@@ -10,7 +10,7 @@ vi.mock('@/lib/api', () => ({ api: async () => Response.json(server.libraries) }
 
 async function mountToolbar(libraryId: number | null = null) {
   const wrapper = mount(HistoryToolbar, {
-    props: { outcomes: ['completed'], counts: null, sort: 'newest', view: 'list', bookTitle: null, libraryId, search: '' },
+    props: { outcomes: ['completed'], counts: null, sort: 'newest', bookTitle: null, libraryId, search: '' },
   })
   const list = () => wrapper.find<HTMLSelectElement>('select[aria-label="Library"]')
   const before = list().exists()

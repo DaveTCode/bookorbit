@@ -42,11 +42,9 @@ const { fields, endedAt, endsLater } = form
 const id = useId()
 
 const chosen = ref<SessionBook | null>(null)
-const format = ref('')
 const refused = ref(false)
 
 const today = computed(() => (open.value ? toWallTime(new Date(), props.timeZone).date : ''))
-const formats = computed(() => (props.session ? [] : (chosen.value?.formats ?? [])))
 const ends = computed(() => {
   if (!endedAt.value) return ''
   const day = endsLater.value ? ({ month: 'short', day: 'numeric' } as const) : {}
@@ -67,14 +65,12 @@ watch(
   (isOpen) => {
     if (!isOpen) return
     chosen.value = props.book
-    format.value = ''
     refused.value = false
     form.load({ session: props.session, timeZone: props.timeZone, pageCount: props.book?.pageCount ?? null, day: props.day })
   },
   { immediate: true },
 )
 watch(chosen, (book) => {
-  format.value = ''
   if (!props.session) form.setPageCount(book?.pageCount ?? null)
 })
 
@@ -86,7 +82,7 @@ function handleSubmit() {
   refused.value = true
   if (form.error.value) return
   if (!props.session) {
-    if (chosen.value) emit('add', chosen.value.id, { ...form.draft(), ...(format.value ? { format: format.value } : {}) })
+    if (chosen.value) emit('add', chosen.value.id, form.draft())
     return
   }
   const changes = form.patch()
@@ -213,13 +209,5 @@ function handleSubmit() {
       </span>
       <span :id="`${id}-hint`" :class="SESSION_NOTE">{{ hint }}</span>
     </div>
-
-    <label v-if="formats.length >= 2" :class="SESSION_FIELD">
-      {{ t('book.detail.addSession.format') }}
-      <select v-model="format" :class="SESSION_INPUT">
-        <option value="">{{ t('book.detail.addSession.noFormat') }}</option>
-        <option v-for="option in formats" :key="option" :value="option">{{ option.toUpperCase() }}</option>
-      </select>
-    </label>
   </SessionDialogFrame>
 </template>

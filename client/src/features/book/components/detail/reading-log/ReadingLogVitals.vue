@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, Clock, Minus, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
 import type { BookDetail, BookReadingSessionStats, ReadStatus, UserBookStatus } from '@bookorbit/types'
 import { isAudioFormat, READ_STATUSES } from '@bookorbit/types'
-import { bookFormatEntries, formatKeyName } from '@/features/book/lib/book-formats'
 import { api } from '@/lib/api'
 import { fetchBookProgress } from '@/lib/reading-progress'
 import { formatDate, formatNumber, formatRelativeFromNow } from '@/i18n/formatters'
@@ -265,12 +264,6 @@ const momentumTitle = computed(() => {
   return t('book.detail.readingLog.hero.momentum.down', { pct: value.percent })
 })
 
-const formatLine = computed(() =>
-  bookFormatEntries(props.book.files, props.book.formatPriority)
-    .map((entry) => formatKeyName(entry.key))
-    .join(' · '),
-)
-
 // A book with no sessions still answers with a stats object of zeros, so a null one means the
 // first load has not landed. Printing its zeros claims the book is unread until the real count
 // arrives; the dash the pace and last-read rows already use says "not known yet" instead.
@@ -364,7 +357,6 @@ function handleAddSession() {
           <Clock class="size-3 shrink-0" />
           <span class="truncate">{{ etaLabel }}</span>
         </p>
-        <p v-else-if="formatLine" class="mt-1 truncate text-xs text-muted-foreground">{{ formatLine }}</p>
       </div>
     </div>
 

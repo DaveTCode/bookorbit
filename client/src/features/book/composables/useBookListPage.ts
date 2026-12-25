@@ -1,25 +1,24 @@
-import { computed, provide, reactive, ref, toValue, watch, type ComponentPublicInstance, type MaybeRefOrGetter, type Ref } from 'vue'
+import { computed, reactive, ref, toValue, watch, type ComponentPublicInstance, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { BookCard, BookListingRef, BookMergedEvent, ConcreteBookMediaKind, CoverAspectRatio, GroupRule, SortSpec } from '@bookorbit/types'
+import type { BookCard, BookListingRef, BookMergedEvent, GroupRule, Rule, SortSpec } from '@bookorbit/types'
 import type { BrowseHeaderFact } from '@/components/browse-header/browse-header'
 import { useBookCountFacts } from '@/components/browse-header/useBookCountFacts'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useEffectiveViewMode } from '@/composables/useEffectiveViewMode'
-import { useInfiniteScrollSentinel } from '@/composables/useInfiniteScrollSentinel'
-import { useViewDisplaySettings } from '@/composables/useViewDisplaySettings'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import type { CountableEntity } from '@/lib/entity-count'
 import type { ViewScopeId } from '@/lib/view-scope'
-import { COVER_ASPECT_RATIO_KEY, DEFAULT_COVER_ASPECT_RATIO } from '@/features/book/lib/cover-aspect-ratio'
-import { DEFAULT_SORT } from '@/features/book/lib/sort-defaults'
+import { DEFAULT_SORT, browseSort } from '@/features/book/lib/sort-defaults'
 import { sortFieldLabel } from '@/features/book/lib/filter-labels'
 import { useBookLinkSync } from './useBookLinkSync'
 import { useBookMergeSync } from './useBookMergeSync'
 import type { MetadataExportQuery } from './useBookMetadataExport'
 import { useBookNavigation } from './useBookNavigation'
+import { useBookPage } from './useBookPage'
+import type { QuerySelectionState } from './useBookBulkActions'
 import { useBookTableShell } from './useBookTableShell'
 import { useBookViewContext } from './useBookViewContext'
-import { useBookViewWindow } from './useBookViewWindow'
+import { useRefreshOnBookChanges } from './useRefreshOnBookChanges'
 import { useBulkEditMetadata, type BulkEditFields } from './useBulkEditMetadata'
 import { useEffectiveSeriesCollapse } from './useEffectiveSeriesCollapse'
 import { useFilterPanel } from './useFilterPanel'
@@ -33,10 +32,10 @@ import { useViewSearch } from './useViewSearch'
 import { useViewSort } from './useViewSort'
 
 /**
- * The book listings that share one page shell: everything but the library and the author page.
+ * The book listings that share one page shell.
  * `statistics` is the page a clicked Library Stats number opens.
  */
-export type BookListViewType = 'smartScope' | 'collection' | 'genre' | 'tag' | 'statistics'
+export type BookListViewType = 'library' | 'smartScope' | 'collection' | 'genre' | 'tag' | 'statistics'
 
 export interface BookListPageOptions<Id extends ViewScopeId = number> {
   viewType: BookListViewType
@@ -47,15 +46,12 @@ export interface BookListPageOptions<Id extends ViewScopeId = number> {
    */
   scopeId: Ref<Id>
   listEndpoint: (id: Id) => string
-  bucketsEndpoint: (id: Id) => string
   /** Names the page's books to a request that acts on all of them; null when the page has none to name. */
-  listing: (id: Id) => BookListingRef | null
+  listing?: (id: Id) => BookListingRef | null
   /** The sort a fresh visit starts with and "Reset sort" returns to. */
   defaultSort?: MaybeRefOrGetter<SortSpec[]>
-  /** Seeds the window before the remembered sort loads; only needed when it differs from the library default. */
-  initialSort?: SortSpec[]
+  initialFilter?: GroupRule
   collapseScope: (id: Id) => CollapseScope
-  coverAspectRatio?: Ref<CoverAspectRatio>
   /** Holds every request until the host knows enough to ask, such as a smart scope's own default sort. */
   enabled?: Ref<boolean>
   /** Prefix of the downloaded table backup file name. */
@@ -64,13 +60,11 @@ export interface BookListPageOptions<Id extends ViewScopeId = number> {
   refreshTotals?: () => void
 }
 
-type ScrollTarget = { scrollToIndex: (index: number) => void }
 type BookAction = Parameters<ReturnType<typeof useBookTableShell>['handleBookAction']>[1]
 type ViewMode = ReturnType<typeof useEffectiveViewMode>['viewMode']['value']
 
 /**
- * Everything a book listing page needs between its header and its content: the paged window and
- * jump rail, search, sort, filters, display settings, saved views, selection and every bulk action.
+ * The common listing controls, saved views, selection and bulk actions.
  * The host page keeps what is its own (the entity it lists, its header, its empty states) and hands
  * this to the shared list components.
  *
@@ -81,52 +75,57 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
   const router = useRouter()
   const { viewMode, effectiveViewMode } = useEffectiveViewMode()
   const { hasPermission, isDemoRestrictedAccount } = usePermissions()
-  const { tableDensity, showJumpRails } = useDisplaySettings()
+  const { tableDensity } = useDisplaySettings()
   const scopeId = options.scopeId
-  const defaultSort = options.defaultSort ?? DEFAULT_SORT
+  const defaultSortSpec = computed(() => browseSort(toValue(options.defaultSort) ?? DEFAULT_SORT))
+  const tableSort = ref<SortSpec[]>([])
+  const { sortModel: tableSortModel, isDefaultSort, resetSort, loadSort } = useViewSort(tableSort, options.viewType, scopeId, defaultSortSpec)
 
   const savedViews = useSavedViews(options.viewType, scopeId)
 
   const { getEffectivePreference, setPreference, prefs } = useSeriesCollapsePreference()
-  const collapseEnabledRef = ref(getEffectivePreference(options.collapseScope(scopeId.value)))
+  const isLibrary = options.viewType === 'library'
+  const libraryId = computed(() => (isLibrary && typeof scopeId.value === 'number' && scopeId.value > 0 ? scopeId.value : undefined))
+  const collapseEnabledRef = ref(false)
   const selectionMode = ref(false)
   const effectiveCollapseEnabled = useEffectiveSeriesCollapse(collapseEnabledRef, selectionMode)
 
-  watch([scopeId, prefs], () => {
-    collapseEnabledRef.value = getEffectivePreference(options.collapseScope(scopeId.value))
-  })
+  watch(
+    [scopeId, prefs],
+    () => {
+      collapseEnabledRef.value = getEffectivePreference(options.collapseScope(scopeId.value))
+    },
+    { immediate: true },
+  )
 
   const { searchQuery, debouncedQuery, clearSearch } = useViewSearch()
   const mainRef = ref<HTMLElement | null>(null)
-  const viewWindow = useBookViewWindow({
-    scopeId,
-    listEndpoint: options.listEndpoint,
-    bucketsEndpoint: options.bucketsEndpoint,
-    viewMode: effectiveViewMode,
-    railEnabled: showJumpRails,
-    railViewport: mainRef,
-    collapseEnabled: effectiveCollapseEnabled,
-    collapseLinked: true,
+  const pager = useBookPage({
+    endpoint: computed(() => {
+      const id = scopeId.value
+      if (options.enabled?.value === false || (typeof id === 'number' && (!Number.isInteger(id) || id <= 0))) return null
+      return options.listEndpoint(id)
+    }),
+    titleCursors: isLibrary,
+    collapseSeries: effectiveCollapseEnabled,
+    collapseLinked: !isLibrary,
+    sort: tableSort,
+    initialFilter: options.initialFilter,
     q: debouncedQuery,
-    ...(options.enabled ? { enabled: options.enabled } : {}),
-    ...(options.initialSort ? { defaultSort: options.initialSort } : {}),
   })
-  const { booksProxy: books, slots, total, workTotal, loading, filter, sort: tableSort, loadMorePrefix, hasMorePrefix, registerScroller } = viewWindow
+  const { booksProxy: books, total, workTotal, loading, filter } = pager
+  if (!isLibrary) useRefreshOnBookChanges(pager.reset, false)
 
   const { setBookContext } = useBookNavigation()
   useScrollRestoreOnActivate(mainRef)
-  useBookViewContext(slots, total, loadMorePrefix)
+  useBookViewContext(
+    books,
+    computed(() => books.value.length),
+    () => undefined,
+  )
 
-  const coverAspectRatio = computed<CoverAspectRatio>(() => options.coverAspectRatio?.value ?? DEFAULT_COVER_ASPECT_RATIO)
-  // A square shelf reads as an audiobook shelf, so a book that also has an ebook still shows its audiobook.
-  const gridMediaKind = computed<ConcreteBookMediaKind | null>(() => (coverAspectRatio.value === '1/1' ? 'audiobook' : null))
-  provide(COVER_ASPECT_RATIO_KEY, coverAspectRatio)
-  const { coverSize, gridGap } = useViewDisplaySettings(options.viewType, scopeId, coverAspectRatio)
-
-  const { sortModel: tableSortModel, isDefaultSort, resetSort, loadSort } = useViewSort(tableSort, options.viewType, scopeId, defaultSort)
   const sortLabel = computed(() => (tableSort.value[0] ? sortFieldLabel(tableSort.value[0].field) : ''))
   const sortDirection = computed<'asc' | 'desc'>(() => tableSort.value[0]?.dir ?? 'asc')
-  const defaultSortSpec = computed(() => toValue(defaultSort))
   const {
     extraLevels: sortExtraLevels,
     currentDirection: sortDirectionLabel,
@@ -141,7 +140,7 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
   }
 
   const filterPanel = useFilterPanel()
-  const filterMatchCount = computed(() => (viewWindow.initialized.value ? workTotal.value : null))
+  const filterMatchCount = computed(() => (pager.initialized.value ? workTotal.value : null))
   const {
     tokens: filterTokens,
     ruleCount: filterRuleCount,
@@ -175,25 +174,42 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     filter.value = undefined
   }
 
+  const querySelection = ref<QuerySelectionState | null>(null)
+  const showQuerySelectionBanner = ref(false)
   const shell = useBookTableShell({
     books,
     selectionMode,
+    querySelection,
     onMoveToLibrary: (bookId) => moveTarget.openForBook(bookId),
   })
   const { tableRef, selectedIds, selectedCount, selectAll, deselectAll, exitSelectionMode, bulkEditOpen } = shell
+  const selectionCount = computed(() => querySelection.value?.total ?? selectedCount.value)
+  watch(
+    [pager.page, scopeId, filter, tableSort, debouncedQuery],
+    () => {
+      if (selectedIds.value.size || querySelection.value) exitSelectionMode()
+      mainRef.value?.scrollTo?.({ top: 0 })
+      tableRef.value?.scrollToIndex(0)
+    },
+    { deep: true },
+  )
+  watch(selectionMode, (active) => {
+    if (!active) dismissQuerySelection()
+  })
 
   const moveTarget = useMoveToLibraryTarget({
-    getSelectionPayload: () => ({ bookIds: [...selectedIds.value] }),
-    selectedCount,
+    getSelectionPayload: shell.getSelectionPayload,
+    selectedCount: selectionCount,
   })
 
   function handleSaveCurrentView(name: string) {
     if (!tableRef.value) return
-    savedViews.saveView({ name, layout: tableRef.value.currentLayout, sort: tableSort.value })
+    savedViews.saveView({ name, layout: tableRef.value.currentLayout, sort: tableSort.value, filter: filter.value })
   }
 
   function handleApplySavedView(view: SavedView) {
     tableRef.value?.applyPreset(view.layout, view.sort)
+    filter.value = view.filter ? JSON.parse(JSON.stringify(view.filter)) : undefined
   }
 
   function handleExportTableBackup() {
@@ -222,13 +238,47 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
 
   function handleSelectAllLoaded(checked: boolean) {
     const ids = books.value.filter((book) => !book.collapsedSeries).map((book) => book.id)
-    if (checked) selectAll(ids)
-    else deselectAll(ids)
+    dismissQuerySelection()
+    if (checked) {
+      selectAll(ids)
+      showQuerySelectionBanner.value = !!libraryId.value && total.value > books.value.length
+    } else deselectAll(ids)
+  }
+
+  function toggleAllLoaded() {
+    handleSelectAllLoaded(!books.value.every((book) => shell.isSelected(book.id)))
+  }
+
+  function activateQuerySelection() {
+    if (!libraryId.value) return
+    querySelection.value = {
+      libraryId: libraryId.value,
+      filter: filter.value,
+      q: debouncedQuery.value || undefined,
+      sort: tableSort.value,
+      total: total.value,
+    }
+    showQuerySelectionBanner.value = false
+  }
+
+  function dismissQuerySelection() {
+    querySelection.value = null
+    showQuerySelectionBanner.value = false
+  }
+
+  function handleSelect(id: number, event: MouseEvent) {
+    dismissQuerySelection()
+    shell.handleSelect(id, event)
+  }
+
+  function handleQuickFilter(rule: Rule) {
+    const current = filter.value
+    const rules = current?.join === 'AND' ? current.rules : current ? [current] : []
+    filter.value = { type: 'group', join: 'AND', rules: [...rules, rule] }
   }
 
   function reload() {
-    viewWindow.reset()
-    viewWindow.refreshBuckets()
+    void pager.reset()
   }
 
   // A moved book keeps its place in every listing that shares this shell, so only the stale
@@ -237,7 +287,12 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     exitSelectionMode()
   }
 
-  const { applyMerged } = useBookMergeSync({ books, deselect: deselectAll, refresh: reload })
+  const { applyMerged } = useBookMergeSync({
+    books,
+    deselect: deselectAll,
+    refresh: reload,
+    affectsScope: (event) => !isLibrary || event.libraryId === libraryId.value || (event.sourceLibraryIds ?? []).includes(Number(libraryId.value)),
+  })
 
   function handleBooksMerged(event: BookMergedEvent) {
     applyMerged(event)
@@ -249,9 +304,11 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     options.refreshTotals?.()
   }
 
-  // Books from any library can sit here, and with linked books collapsed a link anywhere can fold or
-  // split a card, so every link change reloads the listing.
-  const { scheduleRefresh: scheduleLinkRefresh } = useBookLinkSync({ books, refresh: reloadAfterLinkChange, affectsScope: () => true })
+  const { scheduleRefresh: scheduleLinkRefresh } = useBookLinkSync({
+    books,
+    refresh: reloadAfterLinkChange,
+    affectsScope: (event) => !isLibrary || event.libraryId === libraryId.value,
+  })
 
   function handleBooksLinked() {
     exitSelectionMode()
@@ -259,24 +316,37 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
   }
 
   const metadataExportOpen = ref(false)
+  const metadataExportDefaultScope = ref<'all-matching' | 'selected'>('all-matching')
   const visibleExportColumns = computed(() => tableRef.value?.allColumns.filter((column) => column.visible).map((column) => column.id) ?? [])
 
-  const listing = computed(() => options.listing(scopeId.value) ?? undefined)
+  const listing = computed(() => options.listing?.(scopeId.value) ?? undefined)
   // Without the listing this query would match every book the reader can open, so none is offered.
   const metadataExportQuery = computed<MetadataExportQuery | undefined>(() =>
-    listing.value ? { filter: filter.value, q: debouncedQuery.value || undefined, sort: tableSort.value } : undefined,
+    listing.value || libraryId.value
+      ? { libraryId: libraryId.value, filter: filter.value, q: debouncedQuery.value || undefined, sort: tableSort.value }
+      : undefined,
   )
 
   function openMetadataExport() {
+    metadataExportDefaultScope.value = 'all-matching'
     metadataExportOpen.value = true
   }
 
-  const { submit: submitBulkEdit, submitting: bulkEditSubmitting, selectedCount: bulkEditCount } = useBulkEditMetadata(selectedIds, books)
+  function exportSelection() {
+    metadataExportDefaultScope.value = querySelection.value ? 'all-matching' : 'selected'
+    metadataExportOpen.value = true
+  }
+
+  const {
+    submit: submitBulkEdit,
+    submitting: bulkEditSubmitting,
+    selectedCount: bulkEditCount,
+  } = useBulkEditMetadata(selectedIds, books, querySelection)
 
   function handleEditSelected() {
-    const count = selectedIds.value.size
+    const count = selectionCount.value
     if (count === 0) return
-    if (count >= 2) {
+    if (count >= 2 || querySelection.value) {
       bulkEditOpen.value = true
       return
     }
@@ -290,20 +360,8 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     const result = await submitBulkEdit(fields)
     if (result) {
       bulkEditOpen.value = false
-      viewWindow.reset()
+      void pager.reset()
     }
-  }
-
-  function handleCoverSizeUpdate(value: number) {
-    coverSize.value = value
-  }
-
-  function handleGridGapUpdate(value: number) {
-    gridGap.value = value
-  }
-
-  function handleShowJumpRailsUpdate(value: boolean) {
-    showJumpRails.value = value
   }
 
   async function handleCollapseSeriesUpdate(next: boolean) {
@@ -317,22 +375,10 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
    * it. Collapsed series count cards rather than books, so a narrowed collapsed view keeps the totals.
    */
   function countFacts(entity: CountableEntity | null | undefined): BrowseHeaderFact[] {
-    const narrowed = isNarrowed.value && !effectiveCollapseEnabled.value && viewWindow.initialized.value
+    const narrowed = isNarrowed.value && !effectiveCollapseEnabled.value && pager.initialized.value
+    if (isLibrary && entity) return bookCountFacts({ bookCount: entity.bookCount }, narrowed ? total.value : null)
     return bookCountFacts(entity, narrowed ? workTotal.value : null)
   }
-
-  const { sentinel } = useInfiniteScrollSentinel({ hasMore: hasMorePrefix, loading, loadMore: loadMorePrefix })
-
-  const bookGridRef = ref<ScrollTarget | null>(null)
-
-  watch(
-    [bookGridRef, tableRef, effectiveViewMode],
-    () => {
-      const target = effectiveViewMode.value === 'grid' ? bookGridRef.value : effectiveViewMode.value === 'table' ? tableRef.value : null
-      registerScroller(target ? (index) => target.scrollToIndex(index) : null)
-    },
-    { immediate: true },
-  )
 
   // The shared list components receive this object as a prop, so every write they make goes
   // through one of these instead of assigning to the prop.
@@ -389,16 +435,8 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     mainRef.value = el instanceof HTMLElement ? el : null
   }
 
-  function bindGrid(el: Element | ComponentPublicInstance | null) {
-    bookGridRef.value = (el as ScrollTarget | null) ?? null
-  }
-
   function bindTable(el: Element | ComponentPublicInstance | null) {
     tableRef.value = (el as typeof tableRef.value) ?? null
-  }
-
-  function bindSentinel(el: Element | ComponentPublicInstance | null) {
-    sentinel.value = el instanceof HTMLElement ? el : null
   }
 
   return reactive({
@@ -407,13 +445,20 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     viewMode,
     effectiveViewMode,
     tableDensity,
-    showJumpRails,
     canExport,
-    ...viewWindow,
+    pager,
+    libraryId,
+    total,
+    loading,
+    bookTotal: pager.bookTotal,
+    workTotal,
+    randomSortActive: pager.randomSortActive,
+    reshuffle: pager.reshuffle,
+    filter,
     books,
-    booksInitialized: viewWindow.initialized,
-    booksError: viewWindow.error,
-    resetBooks: viewWindow.reset,
+    booksInitialized: pager.initialized,
+    booksError: pager.error,
+    resetBooks: pager.reset,
     tableSort,
     reload,
     searchQuery,
@@ -421,18 +466,9 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     clearSearch,
     mainEl: mainRef,
     bindMain,
-    bindGrid,
     bindTable,
-    bindSentinel,
     effectiveCollapseEnabled,
     handleCollapseSeriesUpdate,
-    coverAspectRatio,
-    gridMediaKind,
-    coverSize,
-    gridGap,
-    handleCoverSizeUpdate,
-    handleGridGapUpdate,
-    handleShowJumpRailsUpdate,
     tableSortModel,
     isDefaultSort,
     resetSort,
@@ -473,7 +509,15 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     handleImportTableBackup,
     handleTableDensityChange,
     handleSelectAllLoaded,
+    toggleAllLoaded,
+    handleQuickFilter,
+    querySelection,
+    selectionCount,
+    showQuerySelectionBanner,
+    activateQuerySelection,
+    dismissQuerySelection,
     ...shell,
+    handleSelect,
     moveToLibraryOpen: moveTarget.open,
     movePayload: moveTarget.payload,
     moveCount: moveTarget.count,
@@ -484,6 +528,8 @@ export function useBookListPage<Id extends ViewScopeId = number>(options: BookLi
     handleBooksLinked,
     listing,
     metadataExportOpen,
+    metadataExportDefaultScope,
+    exportSelection,
     metadataExportQuery,
     visibleExportColumns,
     openMetadataExport,

@@ -4,10 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { Ban, BookX, ChevronDown, ChevronUp, Highlighter, Repeat2, SkipForward } from '@lucide/vue'
 import type { ReadingHistoryItem, ReadingHistoryMarks, SaveCawpileRequest } from '@bookorbit/types'
 import { formatList, formatPercent } from '@/i18n/formatters'
-import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting'
-import HistoryCover from './HistoryCover.vue'
 import HistoryReadNotes from './HistoryReadNotes.vue'
 import HistoryRemoveReadButton from './HistoryRemoveReadButton.vue'
 import HistoryStars from './HistoryStars.vue'
@@ -102,8 +100,8 @@ const showRatingLine = computed(() => cawpileEnabled.value && !!props.persistCaw
  */
 const rowLayout = computed(() =>
   cawpileEnabled.value
-    ? 'md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem] min-[60rem]:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem_13rem]'
-    : 'md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_17rem_5.5rem]',
+    ? 'md:grid-cols-[3.75rem_minmax(0,1fr)_13rem] min-[60rem]:grid-cols-[3.75rem_minmax(0,1fr)_14rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_minmax(0,1fr)_14rem_13rem]'
+    : 'md:grid-cols-[3.75rem_minmax(0,1fr)_13rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_minmax(0,1fr)_17rem_5.5rem]',
 )
 
 function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean> {
@@ -113,7 +111,7 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
 
 <template>
   <article
-    class="group relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 rounded-lg px-1.5 py-3 transition-colors hover:bg-muted/45"
+    class="group relative grid grid-cols-1 gap-x-3 rounded-lg px-1.5 py-3 transition-colors hover:bg-muted/45"
     :class="[rowLayout, open ? 'bg-muted/30' : undefined]"
     :data-read-id="item.id"
   >
@@ -127,8 +125,6 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
       <span v-else class="block text-[11px] leading-[15px] font-semibold text-muted-foreground">{{ t('readingHistory.row.noDate') }}</span>
     </div>
 
-    <HistoryCover :item="item" class="row-span-2 h-[60px] w-10 rounded-xs md:row-span-1 md:h-[66px] md:w-11" />
-
     <div class="min-w-0">
       <RouterLink
         v-if="bookRoute"
@@ -139,7 +135,6 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
       <span v-else class="line-clamp-2 text-sm leading-[19px] font-semibold text-muted-foreground">{{ title }}</span>
       <p v-if="subline" class="mt-px truncate text-xs leading-4 text-muted-foreground">{{ subline }}</p>
       <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <BookFormatChip v-if="item.format" :format-key="item.format" class="h-[17px] rounded-xs px-1.5 text-[9.5px] tracking-wider" />
         <span
           v-if="isReread(item)"
           class="inline-flex h-[18px] items-center gap-1 rounded-full border border-primary/30 bg-primary/12 px-1.5 text-[10.5px] font-bold whitespace-nowrap text-primary"
@@ -184,7 +179,7 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
     </div>
 
     <div
-      class="col-start-2 mt-1.5 flex min-w-0 flex-col gap-[3px] text-[11.5px] leading-4 text-muted-foreground md:col-start-auto md:mt-0 md:border-s md:border-border/60 md:ps-3.5"
+      class="mt-1.5 flex min-w-0 flex-col gap-[3px] text-[11.5px] leading-4 text-muted-foreground md:col-start-auto md:mt-0 md:border-s md:border-border/60 md:ps-3.5"
     >
       <span class="truncate text-foreground">
         <span v-if="item.endedOn" class="md:hidden">{{ formatDay(item.endedOn) }} · </span>{{ span }}
@@ -234,7 +229,7 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
       />
     </div>
 
-    <div v-if="open" class="col-span-full mt-2.5 md:col-start-3">
+    <div v-if="open" class="col-span-full mt-2.5 md:col-start-2">
       <HistoryReadNotes
         :item="item"
         :marks="marks"

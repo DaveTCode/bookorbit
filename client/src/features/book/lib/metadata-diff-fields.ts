@@ -77,7 +77,6 @@ export const FIELD_DEFS: { key: DiffFieldKey; labelKey: string }[] = (
     'publisher',
     'publishedDate',
     'originalPublishedYear',
-    'language',
     'pageCount',
     'communityRating',
     'seriesName',
@@ -310,8 +309,10 @@ export function descriptionPlainText(html: string | null | undefined): string {
     .replace(/<\/(p|div|li|h\d|blockquote)>/gi, '\n\n')
     .replace(/<li[^>]*>/gi, '\u2022 ')
     .replace(/<[^>]*>/g, '')
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&#(x[\da-f]+|\d+);/gi, (match, code: string) => {
+      const point = code[0]?.toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : Number(code)
+      return point <= 0x10ffff ? String.fromCodePoint(point) : match
+    })
     .replace(/&([a-z]+);/gi, (match, name: string) => ENTITIES[name.toLowerCase()] ?? match)
     .replace(/[ \t\u00a0]+/g, ' ')
     .replace(/ *\n */g, '\n')

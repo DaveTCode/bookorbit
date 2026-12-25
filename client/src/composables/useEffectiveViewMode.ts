@@ -7,8 +7,7 @@ export function useEffectiveViewMode() {
   const { md } = useBreakpoints(breakpointsTailwind)
 
   const effectiveViewMode = computed<BookViewMode>(() => {
-    if (!md.value && viewMode.value === 'table') return 'grid'
-    return viewMode.value
+    return md.value && viewMode.value === 'table' ? 'table' : 'list'
   })
 
   return { viewMode, effectiveViewMode }

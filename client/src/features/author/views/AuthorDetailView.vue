@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { useWindowSize } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber } from '@/i18n/formatters'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, ImageMinus, Layers, LayoutGrid, List, Upload } from '@lucide/vue'
+import { ChevronLeft, ImageMinus, Layers, Upload } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 
 import type { AuthorDetail, AuthorSummary, BookCard } from '@bookorbit/types'
-import VirtualBookGrid from '@/features/book/components/VirtualBookGrid.vue'
 import SingleSortControl from '@/features/book/components/sort-filter/SingleSortControl.vue'
 import LibraryMenuButton from '@/components/browse-header/LibraryMenuButton.vue'
 import BookListRow from '@/features/book/components/BookListRow.vue'
 import DeleteBookDialog from '@/features/book/components/DeleteBookDialog.vue'
 import { useScrollRestoreOnActivate } from '@/features/book/composables/useScrollRestoreOnActivate'
 import { useSeriesCollapsePreference } from '@/features/book/composables/useSeriesCollapsePreference'
-import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
@@ -52,13 +49,9 @@ const router = useRouter()
 const mainRef = ref<HTMLElement | null>(null)
 useScrollRestoreOnActivate(mainRef)
 const { isSuperuser } = usePermissions()
-const { width: windowWidth } = useWindowSize()
 
-const { portraitCoverSize, gridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 const { hasPermissionInAnyLibrary } = useLibraryPermissions()
-
-const authorBooksViewMode = ref<'grid' | 'list'>('grid')
 
 // Kept alive per path, so this page's author never changes. The shared route moves on while the
 // page is hidden, and following its `id` would load whichever author shares the next page's id.
@@ -461,20 +454,6 @@ const mergeDialogDescription = computed(() => {
   return t('author.detail.mergeDialog.description')
 })
 
-const isMobileLayout = computed(() => windowWidth.value < 640)
-const authorBookCoverSize = computed(() => {
-  const configuredSize = Number(portraitCoverSize.value)
-  const normalizedSize = Number.isFinite(configuredSize) && configuredSize > 0 ? configuredSize : 130
-  if (!isMobileLayout.value) return normalizedSize
-  return Math.min(normalizedSize, 110)
-})
-const authorBookGridGap = computed(() => {
-  const configuredGap = Number(gridGap.value)
-  const normalizedGap = Number.isFinite(configuredGap) && configuredGap > 0 ? configuredGap : 20
-  if (!isMobileLayout.value) return normalizedGap
-  return Math.min(normalizedGap, 12)
-})
-
 function handleLibraryChange(value: number | null) {
   libraryId.value = value
 }
@@ -745,27 +724,6 @@ defineOptions({ name: 'AuthorDetailView' })
                 >
                   <Layers :size="14" />
                 </button>
-
-                <div class="flex items-center rounded-md border border-input bg-background">
-                  <button
-                    class="flex h-8 w-8 items-center justify-center rounded-l-md transition-colors"
-                    :class="
-                      authorBooksViewMode === 'grid' ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    "
-                    @click="authorBooksViewMode = 'grid'"
-                  >
-                    <LayoutGrid :size="14" />
-                  </button>
-                  <button
-                    class="flex h-8 w-8 items-center justify-center rounded-r-md transition-colors"
-                    :class="
-                      authorBooksViewMode === 'list' ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    "
-                    @click="authorBooksViewMode = 'list'"
-                  >
-                    <List :size="14" />
-                  </button>
-                </div>
               </div>
 
               <div class="flex">
@@ -810,27 +768,6 @@ defineOptions({ name: 'AuthorDetailView' })
               >
                 <Layers :size="14" />
               </button>
-
-              <div class="flex items-center rounded-md border border-input bg-background">
-                <button
-                  class="flex h-8 w-8 items-center justify-center rounded-l-md transition-colors"
-                  :class="
-                    authorBooksViewMode === 'grid' ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  "
-                  @click="authorBooksViewMode = 'grid'"
-                >
-                  <LayoutGrid :size="14" />
-                </button>
-                <button
-                  class="flex h-8 w-8 items-center justify-center rounded-r-md transition-colors"
-                  :class="
-                    authorBooksViewMode === 'list' ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  "
-                  @click="authorBooksViewMode = 'list'"
-                >
-                  <List :size="14" />
-                </button>
-              </div>
             </div>
           </div>
 
@@ -843,16 +780,7 @@ defineOptions({ name: 'AuthorDetailView' })
             <p class="text-xs text-muted-foreground">{{ t('author.detail.books.empty.hint') }}</p>
           </div>
 
-          <VirtualBookGrid
-            v-if="authorBooksViewMode === 'grid' && books.length > 0"
-            :books="books"
-            :cover-size="authorBookCoverSize"
-            :grid-gap="authorBookGridGap"
-            @action="handleBookAction"
-            @update:book="handleBookUpdate"
-          />
-
-          <div v-if="authorBooksViewMode === 'list' && books.length > 0" class="flex flex-col divide-y divide-border">
+          <div v-if="books.length > 0" class="flex flex-col divide-y divide-border">
             <BookListRow v-for="book in books" :key="book.id" :book="book" @action="handleBookAction(book, $event)" @update:book="handleBookUpdate" />
           </div>
 

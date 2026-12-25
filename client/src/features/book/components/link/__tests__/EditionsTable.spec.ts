@@ -90,7 +90,7 @@ describe('EditionsTable', () => {
     expect(rows[0]!.get('[data-testid="edition-row-link"]').attributes('aria-current')).toBeUndefined()
     expect(rows.map((row) => row.find('[data-testid="edition-row-main"]').exists())).toEqual([true, false, false, false, false])
     expect(rows.map((row) => row.find('[data-testid="edition-row-viewing"]').exists())).toEqual([false, true, false, false, false])
-    expect(rows[1]!.get('[data-testid="edition-row-link"]').attributes('aria-label')).toBe('Unabridged, M4B, in Audiobooks, 42% read')
+    expect(rows[1]!.get('[data-testid="edition-row-link"]').attributes('aria-label')).toBe('Unabridged · Audiobooks, 42% read')
   })
 
   it('lists editions without image requests or placeholder cover columns', () => {

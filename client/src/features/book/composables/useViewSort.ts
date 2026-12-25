@@ -2,7 +2,7 @@ import { computed, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { SortSpec } from '@bookorbit/types'
 import type { ViewScopeId } from '@/lib/view-scope'
 import { sortFieldLabel } from '../lib/filter-labels'
-import { DEFAULT_SORT, copySort, sortsEqual } from '../lib/sort-defaults'
+import { DEFAULT_SORT, browseSort, copySort, sortsEqual } from '../lib/sort-defaults'
 
 function storageKey(prefix: string, id: ViewScopeId) {
   return `bookorbit:sort:${prefix}:${id}`
@@ -24,7 +24,7 @@ export function useViewSort(
     if (id === null) return
     try {
       const raw = localStorage.getItem(storageKey(keyPrefix, id))
-      sort.value = raw ? JSON.parse(raw) : copySort(toValue(defaultSort))
+      sort.value = raw ? browseSort(JSON.parse(raw), toValue(defaultSort)) : copySort(toValue(defaultSort))
     } catch {
       sort.value = copySort(toValue(defaultSort))
     }
@@ -47,7 +47,7 @@ export function useViewSort(
   const sortModel = computed({
     get: () => sort.value,
     set: (v: SortSpec[]) => {
-      sort.value = v.length > 0 ? v : copySort(toValue(defaultSort))
+      sort.value = browseSort(v, toValue(defaultSort))
       saveSort()
     },
   })

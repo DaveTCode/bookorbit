@@ -4,11 +4,9 @@ import { useI18n } from 'vue-i18n'
 import { ChevronDown, MoreVertical } from '@lucide/vue'
 import { formatBytes } from '@/lib/formatting'
 import { formatPercent } from '@/i18n/formatters'
-import { formatKeyName } from '@/features/book/lib/book-formats'
 import { splitExtension } from '@/features/book/lib/filename-stem'
 import type { FileGroup, TreeFile } from '@/features/book/composables/useBookFileTree'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import FileFormatGlyph from './FileFormatGlyph.vue'
 import FileRoleBadge from './FileRoleBadge.vue'
 
 /** Rows shown before an expanded audiobook offers "show all"; two screens is already generous. */
@@ -94,9 +92,8 @@ function durationLabel(seconds: number | null): string | null {
   return t('book.detail.files.duration.minutes', { minutes: Math.max(minutes, 1) })
 }
 
-/** The stacked phone row states format, size and length once, where the columns cannot fit. */
 function stackedMeta(file: TreeFile): string {
-  const parts = [file.editionKey ? formatKeyName(file.editionKey) : file.formatKey.toUpperCase() || '?', formatBytes(file.sizeBytes)]
+  const parts = [formatBytes(file.sizeBytes)]
   const duration = durationLabel(file.durationSeconds)
   if (duration) parts.push(duration)
   return parts.join(' · ')
@@ -174,11 +171,9 @@ function handleCopyPath(file: TreeFile) {
           v-if="isRolled(group)"
           class="file-row my-0.5 flex min-h-[3.25rem] items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-2.5"
         >
-          <FileFormatGlyph :format="group.files[0]?.formatKey ?? 'mp3'" size="sm" />
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[13.5px] leading-tight">
               {{ t('book.detail.files.tracksRolled', { count: group.files.length }) }}
-              <span class="text-muted-foreground">&middot; {{ (group.files[0]?.formatKey ?? '').toUpperCase() }}</span>
             </span>
             <span class="row-stacked mt-1 hidden text-[11.5px] leading-none text-muted-foreground tabular-nums">
               {{ [runtimeLabel, formatBytes(groupBytes(group))].filter(Boolean).join(' · ') }}
@@ -217,7 +212,6 @@ function handleCopyPath(file: TreeFile) {
               :aria-current="file.id === selectedId ? 'true' : undefined"
               @click="handleSelect(file)"
             />
-            <FileFormatGlyph :format="file.editionKey ?? file.formatKey" size="sm" class="pointer-events-none relative" />
             <span class="pointer-events-none relative min-w-0 flex-1">
               <span class="row-name flex items-baseline text-[13.5px] leading-tight" :title="file.leaf">
                 <span class="row-base min-w-0 truncate">{{ splitExtension(file.display).base }}</span>
@@ -298,7 +292,7 @@ function handleCopyPath(file: TreeFile) {
 <style scoped>
 /*
  * Below this the fixed columns cannot hold their numbers, so the row goes two-line: the name across
- * the full width, its format, size and length on a second line, and the action stays on the right.
+ * the full width, its size and length on a second line, and the action stays on the right.
  */
 @container filestab (max-width: 35rem) {
   .file-row {

@@ -79,7 +79,7 @@ describe('useStatisticsConfig - persist', () => {
     const { init, toggleVisibility } = useStatisticsConfig()
     init()
 
-    toggleVisibility('library-formats')
+    toggleVisibility('library-genres')
     await vi.advanceTimersByTimeAsync(700)
     await flushPromises()
 
@@ -120,7 +120,7 @@ describe('useStatisticsConfig - persist', () => {
     const { init, toggleVisibility } = useStatisticsConfig()
     init()
 
-    toggleVisibility('library-formats')
+    toggleVisibility('library-genres')
     await vi.advanceTimersByTimeAsync(700)
     await flushPromises()
 
@@ -130,7 +130,7 @@ describe('useStatisticsConfig - persist', () => {
   it('drops retired My Reading chart ids and adds the new cards in their default order', async () => {
     setupAuth({
       statisticsConfig: {
-        charts: chartEntries(['library-formats', ...RETIRED_USER_CHART_IDS]),
+        charts: chartEntries(['library-genres', ...RETIRED_USER_CHART_IDS]),
       },
     })
 
@@ -141,7 +141,7 @@ describe('useStatisticsConfig - persist', () => {
 
     expect(orderedUserCharts.value.map((chart) => chart.id)).toEqual(DEFAULT_USER_CHART_ORDER)
     expect(orderedUserCharts.value.every((chart) => chart.visible)).toBe(true)
-    expect(orderedLibraryCharts.value[0]?.id).toBe('library-formats')
+    expect(orderedLibraryCharts.value[0]?.id).toBe('library-genres')
   })
 
   it('replaces the retired Library Stats charts with the band and the new cards, hidden ones staying hidden', async () => {
@@ -156,7 +156,7 @@ describe('useStatisticsConfig - persist', () => {
     })
 
     const { useStatisticsConfig } = await import('./useStatisticsConfig')
-    const { DEFAULT_LIBRARY_CHART_ORDER } = await import('@bookorbit/types')
+    const { LIBRARY_CHART_IDS: DEFAULT_LIBRARY_CHART_ORDER } = await import('../statistics-chart-meta')
     const { init, orderedLibraryCharts, visibleLibraryCharts } = useStatisticsConfig()
     init()
 
@@ -169,7 +169,7 @@ describe('useStatisticsConfig - persist', () => {
     setupAuth()
 
     const { useStatisticsConfig } = await import('./useStatisticsConfig')
-    const { DEFAULT_LIBRARY_CHART_ORDER } = await import('@bookorbit/types')
+    const { LIBRARY_CHART_IDS: DEFAULT_LIBRARY_CHART_ORDER } = await import('../statistics-chart-meta')
     const { init, resetToDefaults, toggleVisibility, orderedLibraryCharts } = useStatisticsConfig()
     init()
     toggleVisibility('metadata-health')

@@ -30,6 +30,21 @@ function makeBookRow(id: number, overrides?: Partial<Parameters<typeof assembleB
 }
 
 describe('assembleBookCards', () => {
+  it('keeps the description excerpt with its story alongside its tags', () => {
+    const cards = assembleBookCards(
+      [makeBookRow(1), makeBookRow(2, { description: 'A summer at the coast.' })],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [{ bookId: 2, name: 'Travel' }],
+    );
+    expect(cards[0]).toMatchObject({ description: null, tags: [] });
+    expect(cards[1]).toMatchObject({ description: 'A summer at the coast.', tags: ['Travel'] });
+  });
+
   it('preserves each book library ID for permission checks', () => {
     const cards = assembleBookCards([makeBookRow(1, { libraryId: 7 }), makeBookRow(2, { libraryId: 8 })], [], [], [], []);
     expect(cards.map((card) => card.libraryId)).toEqual([7, 8]);

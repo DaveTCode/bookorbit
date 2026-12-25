@@ -47,7 +47,9 @@ function handleRemoveFromCollection() {
     :metadata-editable="page.canEditSelectionMetadata"
     :can-delete="page.canDeleteSelection"
     :visible="page.selectionMode"
-    :count="page.selectedCount"
+    :count="page.selectionCount"
+    :query-scoped="!!page.querySelection"
+    :sort-title-reset-count="page.querySelection?.editionTotal"
     :in-flight="page.inFlight"
     :in-collection="inCollection"
     :merge="page.mergeSelection"
@@ -56,7 +58,7 @@ function handleRemoveFromCollection() {
     :other-editions="page.selectionOtherEditions"
     @send="page.openSendBook"
     @download="page.handleDownloadFiles"
-    @export-metadata="page.openMetadataExport"
+    @export-metadata="page.exportSelection"
     @add-to-collection="page.openAddToCollection"
     @remove-from-collection="handleRemoveFromCollection"
     @edit="page.handleEditSelected"
@@ -90,14 +92,14 @@ function handleRemoveFromCollection() {
     :listing="page.listing"
     :sort="page.tableSort"
     :visible-columns="page.visibleExportColumns"
-    default-scope="selected"
+    :default-scope="page.metadataExportDefaultScope"
     @update:open="page.setMetadataExportOpen"
   />
 
   <AddToCollectionSheet
     :open="page.addToCollectionOpen"
-    :selection-payload="{ bookIds: [...page.selectedIds] }"
-    :selected-count="page.selectedCount"
+    :selection-payload="page.getSelectionPayload()"
+    :selected-count="page.selectionCount"
     @update:open="page.setAddToCollectionOpen"
     @done="page.exitSelectionMode"
   />
@@ -106,6 +108,7 @@ function handleRemoveFromCollection() {
     :open="page.moveToLibraryOpen"
     :selection-payload="page.movePayload"
     :selected-count="page.moveCount"
+    :current-library-id="page.libraryId"
     @update:open="page.setMoveOpen"
     @moved="page.handleBooksMoved"
   />
@@ -120,8 +123,8 @@ function handleRemoveFromCollection() {
 
   <SendBookDialog
     :open="page.sendBookOpen"
-    :selection-payload="{ bookIds: [...page.selectedIds] }"
-    :selected-count="page.selectedCount"
+    :selection-payload="page.getSelectionPayload()"
+    :selected-count="page.selectionCount"
     @update:open="page.setSendBookOpen"
     @sent="page.exitSelectionMode"
   />

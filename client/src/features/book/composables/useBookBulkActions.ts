@@ -30,7 +30,7 @@ const { t } = i18n.global
 export type ExportScope = 'primary' | 'all' | 'audio'
 
 export const BULK_EDITABLE_ARRAY_FIELDS = ['authors', 'genres', 'tags', 'narrators'] as const
-export const BULK_EDITABLE_SCALAR_FIELDS = ['seriesName', 'publisher', 'language', 'publishedYear'] as const
+export const BULK_EDITABLE_SCALAR_FIELDS = ['seriesName', 'publisher', 'publishedYear'] as const
 
 export type BulkEditableArrayField = (typeof BULK_EDITABLE_ARRAY_FIELDS)[number]
 export type BulkEditableScalarField = (typeof BULK_EDITABLE_SCALAR_FIELDS)[number]
@@ -40,7 +40,6 @@ export type BulkEditableValue = string | number | string[] | null
 export const BULK_EDITABLE_FIELD_LABELS: Record<BulkEditableField, string> = {
   seriesName: 'Series',
   publisher: 'Publisher',
-  language: 'Language',
   publishedYear: 'Year',
   authors: 'Authors',
   genres: 'Genres',
@@ -55,7 +54,6 @@ export const BULK_EDITABLE_FIELD_OPTIONS: { value: BulkEditableField; label: str
 const BULK_FIELD_LOCK_FIELD: Record<BulkEditableField, BookMetadataLockField> = {
   seriesName: 'seriesName',
   publisher: 'publisher',
-  language: 'language',
   publishedYear: 'publishedYear',
   authors: 'authors',
   genres: 'genres',
@@ -471,8 +469,6 @@ export function useBookBulkActions(
           return { ...book, seriesName: typeof value === 'string' ? value : value === null ? null : String(value) }
         case 'publisher':
           return { ...book, publisher: typeof value === 'string' ? value : value === null ? null : String(value) }
-        case 'language':
-          return { ...book, language: typeof value === 'string' ? value : value === null ? null : String(value) }
         case 'publishedYear':
           return {
             ...book,

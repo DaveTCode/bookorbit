@@ -596,7 +596,7 @@ describe('DetailsTab - present state', () => {
 
     await flushPromises()
 
-    const fileResetButton = wrapper.find('button[aria-label="Reset progress for EPUB e-book"]')
+    const fileResetButton = wrapper.find('button[aria-label^="Reset progress for"]')
     expect(fileResetButton.exists()).toBe(true)
 
     await fileResetButton.trigger('click')

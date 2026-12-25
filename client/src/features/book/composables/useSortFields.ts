@@ -83,7 +83,7 @@ export function useSortFields(options: SortFieldsOptions = {}) {
 
   const groups = computed<FieldOptionGroup<SortField>[]>(() => {
     const only = toValue(options.only)
-    if (only) return [{ key: 'only', label: '', options: only.map(option) }]
+    if (only) return [{ key: 'only', label: '', options: only.filter((field) => field !== 'language' && field !== 'format').map(option) }]
     const scoped = toValue(options.collectionScoped) ?? false
     const builtIn = SORT_FIELD_GROUPS.filter((group) => group.key !== 'cawpile' || cawpileEnabled.value).map((group) => ({
       key: group.key,

@@ -97,15 +97,15 @@ describe('HistoryReadRow CAWPILE', () => {
     setCawpile(false)
     const off = mountRow(item({ cawpile: scored })).wrapper
     expect(off.get('article').attributes('class')).toBe(
-      'group relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 rounded-lg px-1.5 py-3 transition-colors hover:bg-muted/45 md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_17rem_5.5rem]',
+      'group relative grid grid-cols-1 gap-x-3 rounded-lg px-1.5 py-3 transition-colors hover:bg-muted/45 md:grid-cols-[3.75rem_minmax(0,1fr)_13rem] md:gap-x-3.5 md:px-2 2xl:grid-cols-[3.75rem_minmax(0,1fr)_17rem_5.5rem]',
     )
 
     setCawpile(true)
     const on = mountRow(item({ cawpile: scored })).wrapper
     const classes = on.get('article').classes()
-    expect(classes).toContain('md:grid-cols-[3.75rem_44px_minmax(0,1fr)_13rem]')
-    expect(classes).toContain('min-[60rem]:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem]')
-    expect(classes).toContain('2xl:grid-cols-[3.75rem_44px_minmax(0,1fr)_14rem_13rem]')
+    expect(classes).toContain('md:grid-cols-[3.75rem_minmax(0,1fr)_13rem]')
+    expect(classes).toContain('min-[60rem]:grid-cols-[3.75rem_minmax(0,1fr)_14rem]')
+    expect(classes).toContain('2xl:grid-cols-[3.75rem_minmax(0,1fr)_14rem_13rem]')
   })
 
   it('gives a rated read the same rating line whether or not it is scored, so the rows match in height', () => {

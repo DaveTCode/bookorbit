@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BookCheck, LayoutGrid, List, Search, X } from '@lucide/vue'
+import { BookCheck, Search, X } from '@lucide/vue'
 import type { ReadingAttemptOutcome, ReadingHistorySort } from '@bookorbit/types'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { formatNumber } from '@/i18n/formatters'
-import type { ReadingHistoryView } from '../composables/useReadingHistoryFilters'
 
 defineProps<{
   outcomes: ReadingAttemptOutcome[]
   counts: Record<ReadingAttemptOutcome, number> | null
   sort: ReadingHistorySort
-  view: ReadingHistoryView
   bookTitle: string | null
   libraryId: number | null
 }>()
@@ -21,7 +19,6 @@ const search = defineModel<string>('search', { required: true })
 const emit = defineEmits<{
   outcome: [outcome: ReadingAttemptOutcome]
   sort: [sort: ReadingHistorySort]
-  view: [view: ReadingHistoryView]
   clearBook: []
   library: [libraryId: number | null]
 }>()
@@ -54,14 +51,6 @@ function handleSort(event: Event) {
 function handleLibrary(event: Event) {
   const value = (event.target as HTMLSelectElement).value
   emit('library', value ? Number(value) : null)
-}
-
-function handleListView() {
-  emit('view', 'list')
-}
-
-function handleCoversView() {
-  emit('view', 'covers')
 }
 
 function handleClearBook() {
@@ -149,30 +138,5 @@ function handleClearSearch() {
       <span class="truncate">{{ bookTitle }}</span>
       <X class="size-3 shrink-0" aria-hidden="true" />
     </button>
-
-    <div
-      class="ms-auto flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-border bg-muted/40 p-0.5"
-      role="group"
-      :aria-label="t('readingHistory.toolbar.view')"
-    >
-      <button
-        type="button"
-        :class="toggleClass(view === 'list')"
-        :aria-pressed="view === 'list'"
-        :title="t('readingHistory.toolbar.listView')"
-        @click="handleListView"
-      >
-        <List class="size-3" aria-hidden="true" /><span class="max-2xl:sr-only">{{ t('readingHistory.toolbar.list') }}</span>
-      </button>
-      <button
-        type="button"
-        :class="toggleClass(view === 'covers')"
-        :aria-pressed="view === 'covers'"
-        :title="t('readingHistory.toolbar.coversView')"
-        @click="handleCoversView"
-      >
-        <LayoutGrid class="size-3" aria-hidden="true" /><span class="max-2xl:sr-only">{{ t('readingHistory.toolbar.covers') }}</span>
-      </button>
-    </div>
   </div>
 </template>

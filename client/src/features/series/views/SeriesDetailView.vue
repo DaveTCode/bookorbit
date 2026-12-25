@@ -17,11 +17,10 @@ import {
   type SeriesUnit,
   type SeriesUnitClass,
 } from '@bookorbit/types'
-import VirtualBookGrid from '@/features/book/components/VirtualBookGrid.vue'
+import BookListRow from '@/features/book/components/BookListRow.vue'
 import SingleSortControl from '@/features/book/components/sort-filter/SingleSortControl.vue'
 import LibraryMenuButton from '@/components/browse-header/LibraryMenuButton.vue'
 import { useScrollRestoreOnActivate } from '@/features/book/composables/useScrollRestoreOnActivate'
-import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useBookNavigation } from '@/features/book/composables/useBookNavigation'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useLibraryPermissions } from '@/features/library/composables/useLibraryPermissions'
@@ -29,7 +28,6 @@ import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { useLibraryQueryParam } from '@/composables/useLibraryQueryParam'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useSafeHtml } from '@/features/book/composables/useSafeHtml'
-import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
 import { api } from '@/lib/api'
 import EntityNotFound from '@/components/EntityNotFound.vue'
 import SeriesBookDialogs from '../components/SeriesBookDialogs.vue'
@@ -40,7 +38,6 @@ import SeriesGapBanner from '../components/SeriesGapBanner.vue'
 import SeriesUnitTabs from '../components/SeriesUnitTabs.vue'
 import SeriesSortNameEditor from '../components/SeriesSortNameEditor.vue'
 import { fetchSeriesBooks } from '../api/series'
-import { groupSeriesBooksByMedia } from '../composables/useSeriesBookMediaGroups'
 import { useSeriesDetail } from '../composables/useSeriesDetail'
 import { seriesPositionToken, seriesUnitCountsLabel, titleContainsPositionToken } from '../lib/series-unit-label'
 import { seriesUnitProgress } from '../lib/series-summary'
@@ -55,7 +52,6 @@ const mainRef = ref<HTMLElement | null>(null)
 useScrollRestoreOnActivate(mainRef)
 const { setBookContext } = useBookNavigation()
 
-const { portraitCoverSize, gridGap } = useDisplaySettings()
 const { libraries, fetchLibraries } = useLibraries()
 const { ensureAppInfo, supportsFeature } = useAppInfo()
 
@@ -125,7 +121,6 @@ const leadBook = ref<{
   seriesUnit: SeriesUnit | null
   seriesVolumeIndex: SeriesIndex | null
   publishedYear: number | null
-  language: string | null
   rating: number | null
   communityRating: number | null
   genres: string[]
@@ -168,14 +163,10 @@ const hiddenLeadGenres = computed(() => {
   const totalGenres = leadBook.value?.genres.length ?? 0
   return Math.max(0, totalGenres - displayedLeadGenres.value.length)
 })
-const SERIES_SQUARE_COVER_SCALE = 1.25
-const GROUP_BY_MEDIA_STORAGE_KEY = 'bookorbit:series-detail:group-by-media'
-const seriesBooksCoverSize = computed(() => Math.max(125, portraitCoverSize.value - 20))
 const leadMetaItems = computed(() => {
   if (!leadBook.value) return []
   const items: string[] = []
   if (leadBook.value.publishedYear != null) items.push(String(leadBook.value.publishedYear))
-  if (leadBook.value.language) items.push(leadBook.value.language.toUpperCase())
   if (leadBook.value.rating != null) items.push(`${leadBook.value.rating.toFixed(1)}★`)
   if (leadBook.value.communityRating != null) items.push(t('book.card.communityScore', { score: formatNumber(leadBook.value.communityRating) }))
   return items
@@ -191,29 +182,6 @@ const leadPositionLabel = computed(() => {
 // opt in, so it never fires here.
 type BookActionType = 'quick-view' | 'add-to-collection' | 'move-to-library' | 'delete'
 
-function loadGroupByMediaPreference(): boolean {
-  try {
-    const stored = localStorage.getItem(GROUP_BY_MEDIA_STORAGE_KEY)
-    if (stored === 'true') return true
-    if (stored === 'false') return false
-  } catch {
-    return true
-  }
-
-  return true
-}
-
-function saveGroupByMediaPreference(value: boolean) {
-  try {
-    localStorage.setItem(GROUP_BY_MEDIA_STORAGE_KEY, String(value))
-  } catch {
-    return
-  }
-}
-
-const groupByMedia = ref(loadGroupByMediaPreference())
-const booksToolbarJustify = computed(() => (groupByMedia.value && !hasUnitTabs.value ? 'md:justify-end' : 'md:justify-between'))
-const nonEmptyMediaGroups = computed(() => groupSeriesBooksByMedia(books.value).filter((group) => group.books.length > 0))
 const dialogs = useTemplateRef<InstanceType<typeof SeriesBookDialogs>>('dialogs')
 
 function handleBookAction(book: BookCard, action: BookActionType) {
@@ -227,11 +195,6 @@ function handleBookDeleted(bookId: number) {
 function handleBookUpdate(updated: BookCard) {
   const idx = books.value.findIndex((b) => b.id === updated.id)
   if (idx !== -1) books.value = books.value.map((b, i) => (i === idx ? updated : b))
-}
-
-function handleGroupByMediaUpdate(value: boolean) {
-  groupByMedia.value = value
-  saveGroupByMediaPreference(value)
 }
 
 function goBack() {
@@ -313,7 +276,6 @@ async function loadLeadBookPreview(preserveCurrent = false) {
       seriesUnit: firstBook.seriesUnit ?? null,
       seriesVolumeIndex: firstBook.seriesVolumeIndex ?? null,
       publishedYear: firstBook.publishedYear,
-      language: firstBook.language,
       rating: firstBook.rating,
       communityRating: firstBook.communityRating ?? null,
       genres: firstBook.genres,
@@ -334,7 +296,6 @@ async function loadLeadBookPreview(preserveCurrent = false) {
       seriesUnit: firstBook.seriesUnit ?? null,
       seriesVolumeIndex: firstBook.seriesVolumeIndex ?? null,
       publishedYear: detail.publishedYear ?? firstBook.publishedYear,
-      language: detail.language ?? firstBook.language,
       rating: detail.rating ?? firstBook.rating,
       communityRating: highestCommunityRating(detail.communityRatings),
       genres: detail.genres.length > 0 ? detail.genres : firstBook.genres,
@@ -611,9 +572,9 @@ defineOptions({ name: 'SeriesDetailView' })
           <div
             class="sticky top-0 z-20 -mx-3 mb-3 border-b border-border/60 bg-card/92 px-3 pb-3 pt-1 backdrop-blur supports-backdrop-filter:bg-card/78"
           >
-            <div class="flex flex-col gap-2 md:flex-row md:items-center" :class="booksToolbarJustify">
-              <div v-if="!groupByMedia || hasUnitTabs" class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                <h2 v-if="!groupByMedia" data-testid="series-books-section-heading" class="text-sm font-semibold text-foreground">
+            <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+              <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <h2 data-testid="series-books-section-heading" class="text-sm font-semibold text-foreground">
                   {{ t('series.detail.booksHeading') }}
                 </h2>
                 <SeriesUnitTabs v-if="hasUnitTabs && unitCounts" :unit="unit" :counts="unitCounts" @select="handleUnitSelect" />
@@ -636,16 +597,6 @@ defineOptions({ name: 'SeriesDetailView' })
                     @update:library-id="handleLibraryChange"
                   />
                 </div>
-
-                <div class="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-input px-2.5 text-sm sm:w-auto">
-                  <span class="whitespace-nowrap text-muted-foreground">{{ t('series.detail.groupByMedia') }}</span>
-                  <ToggleSwitch
-                    :model-value="groupByMedia"
-                    :aria-label="t('series.detail.groupByMedia')"
-                    data-testid="series-group-by-media-toggle"
-                    @update:model-value="handleGroupByMediaUpdate"
-                  />
-                </div>
               </div>
             </div>
           </div>
@@ -655,38 +606,9 @@ defineOptions({ name: 'SeriesDetailView' })
             <p class="text-xs text-muted-foreground">{{ t('series.detail.trySelectingLibrary') }}</p>
           </div>
 
-          <template v-if="books.length > 0">
-            <div v-if="groupByMedia" class="space-y-7">
-              <section v-for="group in nonEmptyMediaGroups" :key="group.key" class="space-y-3" :data-testid="`series-media-group-${group.key}`">
-                <div class="flex items-center justify-between border-b border-border/60 pb-2">
-                  <h3 class="text-sm font-semibold text-foreground">{{ group.label }}</h3>
-                  <span class="text-xs text-muted-foreground">{{ formatNumber(group.books.length) }}</span>
-                </div>
-                <VirtualBookGrid
-                  :books="group.books"
-                  :cover-size="seriesBooksCoverSize"
-                  :grid-gap="gridGap"
-                  :square-cover-scale="SERIES_SQUARE_COVER_SCALE"
-                  :virtualized="false"
-                  :media-kind="group.mediaKind"
-                  @action="handleBookAction"
-                  @update:book="handleBookUpdate"
-                />
-              </section>
-            </div>
-
-            <VirtualBookGrid
-              v-else
-              :books="books"
-              :cover-size="seriesBooksCoverSize"
-              :grid-gap="gridGap"
-              :square-cover-scale="SERIES_SQUARE_COVER_SCALE"
-              :virtualized="false"
-              @action="handleBookAction"
-              @update:book="handleBookUpdate"
-            />
-          </template>
-
+          <div v-if="books.length" class="flex flex-col divide-y divide-border">
+            <BookListRow v-for="book in books" :key="book.id" :book="book" @action="handleBookAction(book, $event)" @update:book="handleBookUpdate" />
+          </div>
           <div ref="sentinel" data-testid="series-books-sentinel" class="mt-4 flex h-8 items-center justify-center">
             <span v-if="loadingBooks" class="text-xs text-muted-foreground">{{ t('common.loading') }}</span>
             <span v-else-if="!hasMore && books.length > 0" class="text-xs text-muted-foreground">

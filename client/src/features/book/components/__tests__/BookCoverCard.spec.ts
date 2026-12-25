@@ -215,18 +215,6 @@ describe('BookCoverCard - actions menu', () => {
 })
 
 describe('BookCoverCard - present state', () => {
-  it('marks the EPUB format overlay for media-overlay read-along files', () => {
-    cardOverlays.value = ['format']
-    const wrapper = mountCard({
-      ...presentBook,
-      files: [{ id: 10, format: 'epub', role: 'primary', sizeBytes: null, mediaOverlay: { available: true, durationSeconds: 42 } }],
-    })
-
-    expect(wrapper.text()).toContain('EPUB')
-    expect(wrapper.text()).not.toContain('NARR')
-    expect(wrapper.find('.lucide-headphones').exists()).toBe(true)
-  })
-
   const multiFormatBook: BookCard = {
     ...presentBook,
     files: [
@@ -235,37 +223,12 @@ describe('BookCoverCard - present state', () => {
     ],
   }
 
-  it('shows only the primary format pill in the primary style, even for a multi-format book', () => {
+  it.each(['primary', 'underline', 'dots', 'seal'] as const)('ignores a stored %s format badge preference', (style) => {
     cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'primary'
+    formatBadgeStyle.value = style
     const wrapper = mountCard(multiFormatBook)
-
-    const badges = wrapper.findAll('[data-testid="card-format-badge"]')
-    expect(badges.map((badge) => badge.text())).toEqual([expect.stringContaining('EPUB')])
-  })
-
-  it('keeps the primary pill and underlines the other formats in the underline style', () => {
-    cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'underline'
-    const wrapper = mountCard(multiFormatBook)
-
-    expect(wrapper.findAll('[data-testid="card-format-badge"]').map((badge) => badge.text())).toEqual([expect.stringContaining('EPUB')])
-    expect(wrapper.findAll('[data-testid="card-format-segment"]')).toHaveLength(1)
-    expect(wrapper.findAll('[data-testid="card-format-stripe"]')).toHaveLength(2)
-  })
-
-  it('folds every format into one badge in the dots style, a linked book format marked as linked (G1)', () => {
-    cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'dots'
-    const wrapper = mountCard({
-      ...presentBook,
-      linked: { groupId: 1, memberCount: 2, books: [{ bookId: 50, libraryId: 4, formats: ['m4b'], mediaKind: 'audiobook' }] },
-    })
-
-    const dots = wrapper.findAll('[data-testid="card-format-dot"]')
-    expect(dots).toHaveLength(2)
-    expect(dots[0]!.attributes('data-linked')).toBeUndefined()
-    expect(dots[1]!.attributes('data-linked')).toBe('true')
+    expect(wrapper.find('[data-testid="card-format-badges"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="card-format-stripe"]').exists()).toBe(false)
   })
 
   it('marks a card standing for several editions with the editions pill', () => {
@@ -299,23 +262,6 @@ describe('BookCoverCard - present state', () => {
       global: { ...globalStubs, provide: { [COVER_ASPECT_RATIO_KEY as symbol]: ref('2/3') } },
     })
     expect(linked.find('[data-testid="card-editions-pill"]').exists()).toBe(false)
-  })
-
-  it.each(['primary', 'seal'] as const)('lists every format in the hover panel in the %s badge style', (style) => {
-    cardOverlays.value = ['format']
-    formatBadgeStyle.value = style
-    const wrapper = mountCard(multiFormatBook)
-
-    const stripes = wrapper.findAll('[data-testid="card-format-stripe"]')
-    expect(stripes.map((stripe) => stripe.text())).toEqual(['EPUB', 'PDF'])
-  })
-
-  it('draws the plain pill for a single-format book whatever the style', () => {
-    cardOverlays.value = ['format']
-    formatBadgeStyle.value = 'seal'
-    const wrapper = mountCard(presentBook)
-
-    expect(wrapper.get('[data-testid="card-format-badges"]').attributes('data-badge-style')).toBe('primary')
   })
 
   it('opens book details on a card click', async () => {

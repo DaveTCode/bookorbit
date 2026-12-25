@@ -7,7 +7,6 @@ import { toast } from 'vue-sonner'
 import { useCollections } from '../composables/useCollections'
 import IconPicker from '@/components/IconPicker.vue'
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue'
-import GridShapePicker from '@/features/book/components/GridShapePicker.vue'
 import { normalizeCoverAspectRatio, type Collection, type CoverAspectRatio } from '@bookorbit/types'
 
 const props = defineProps<{ open: boolean; collection: Collection }>()
@@ -132,11 +131,6 @@ async function confirmDelete() {
           <div class="flex flex-col gap-1.5">
             <label class="text-sm font-medium text-foreground">{{ t('collection.dialog.icon') }}</label>
             <IconPicker v-model="icon" :placeholder="t('collection.dialog.iconPlaceholder')" />
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <p id="collection-grid-shape-title" class="text-sm font-medium text-foreground">{{ t('book.gridShape.title') }}</p>
-            <GridShapePicker v-model="coverAspectRatio" name="collection-grid-shape" aria-labelledby="collection-grid-shape-title" />
           </div>
 
           <div class="flex items-center justify-between py-1">

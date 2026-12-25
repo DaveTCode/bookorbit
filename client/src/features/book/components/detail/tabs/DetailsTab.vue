@@ -30,8 +30,7 @@ import { savePersonalRating } from '@/features/book/lib/personal-rating'
 import { responseCawpile, saveBookCawpile } from '@/features/book/lib/cawpile'
 import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
-import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
-import { bookFormatEntries, fileFormatKey, formatKeyName } from '@/features/book/lib/book-formats'
+import { bookFormatEntries, fileFormatKey } from '@/features/book/lib/book-formats'
 import { peekableFiles } from '@/features/book/lib/peek-files'
 import BookPeekButton from '@/features/book/components/BookPeekButton.vue'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
@@ -109,7 +108,6 @@ import HeroReadingProgress from '@/features/book/components/detail/details/HeroR
 import BookReadingActivityCard from '@/features/book/components/detail/details/BookReadingActivityCard.vue'
 import ReadAloudSyncMeter from '@/features/book/components/detail/details/ReadAloudSyncMeter.vue'
 import StoryGuideCard from '@/features/story-guide/components/StoryGuideCard.vue'
-import BookMissingFormatRequest from '@/features/book-requests/components/BookMissingFormatRequest.vue'
 import { useBookReadingLog } from '@/features/book/composables/useBookReadingLog'
 import { useReadAloudSyncStatus } from '@/features/book/composables/useReadAloudSyncStatus'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
@@ -1291,7 +1289,7 @@ function setFileResetting(fileId: number, resetting: boolean): void {
 async function handleResetFileProgress(row: EditionProgress) {
   const fileId = row.resetFileId
   if (fileId == null || isResettingFile(fileId)) return
-  if (!window.confirm(t('book.detail.details.resetProgressConfirm', { label: formatKeyName(row.key) }))) return
+  if (!window.confirm(t('book.detail.details.resetProgressConfirm', { label: props.book.title ?? t('book.detail.details.activityProgress') }))) return
 
   setFileResetting(fileId, true)
   try {
@@ -1607,7 +1605,6 @@ watch(
                     class="flex w-full items-center gap-2.5 px-2 py-1.5 rounded-xs text-sm hover:bg-muted transition-colors"
                     @click="openBookFile(file)"
                   >
-                    <BookFormatChip :format-key="fileFormatKey(file) ?? '?'" class="shrink-0 rounded-xs px-1.5 py-0.5 text-[10px] tracking-wider" />
                     <span class="flex-1 text-left text-muted-foreground text-xs truncate">
                       <template v-if="isMultiTrackAudio && FORMAT_TO_GROUP[file.format!] === 'audio'">{{
                         t('book.detail.details.audiobook')
@@ -1840,15 +1837,10 @@ watch(
         </div>
       </div>
 
-      <!-- Format badges + provider links -->
-      <div v-if="formatEntries.length || providerLinks.length || unlinkedCommunityBadges.length" class="flex flex-wrap items-center gap-2">
-        <BookFormatChip
-          v-for="entry in formatEntries"
-          :key="entry.key"
-          :format-key="entry.key"
-          :primary="entry.primary"
-          class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
-        />
+      <div
+        v-if="readAloudInvite || showReadAloudSync || providerLinks.length || unlinkedCommunityBadges.length"
+        class="flex flex-wrap items-center gap-2"
+      >
         <ReadAloudInviteChip v-if="readAloudInvite" @create="handleCreateReadAloud" />
         <Popover v-if="showReadAloudSync">
           <PopoverTrigger as-child>
@@ -2246,10 +2238,6 @@ watch(
             <dd class="truncate text-[13px] font-medium">{{ book.originalPublishedYear }}</dd>
           </div>
           <div class="flex items-baseline justify-between gap-3 border-b border-border py-[6px] last:border-b-0">
-            <dt class="shrink-0 text-[11px] font-medium text-muted-foreground">{{ t('book.detail.details.language') }}</dt>
-            <dd class="truncate text-[13px] font-medium capitalize">{{ book.language || '-' }}</dd>
-          </div>
-          <div class="flex items-baseline justify-between gap-3 border-b border-border py-[6px] last:border-b-0">
             <dt class="shrink-0 text-[11px] font-medium text-muted-foreground">{{ t('book.detail.details.pages') }}</dt>
             <dd class="truncate text-[13px] font-medium">{{ book.pageCount || '-' }}</dd>
           </div>
@@ -2343,11 +2331,13 @@ watch(
         </dl>
       </section>
 
-      <BookEditionsCard :book="book" :progress="editionProgress" :resetting-file-ids="resettingFileIds" @reset-progress="handleEditionReset">
-        <template #missing>
-          <BookMissingFormatRequest :book="book" />
-        </template>
-      </BookEditionsCard>
+      <BookEditionsCard
+        v-if="editionProgress.length"
+        :book="book"
+        :progress="editionProgress"
+        :resetting-file-ids="resettingFileIds"
+        @reset-progress="handleEditionReset"
+      />
 
       <StoryGuideCard :book-id="book.id" :book-title="book.title" />
 

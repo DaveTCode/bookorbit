@@ -4,10 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { BookOpen, Check, Crown, EllipsisVertical, TriangleAlert, Unlink } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
-import { formatKeyCode } from '@/features/book/lib/book-formats'
-import type { EditionEntry } from '@/features/book/lib/book-editions'
-import { formatConjunctionList, formatDate, formatList, formatPercent } from '@/i18n/formatters'
+import { editionAriaLabel, type EditionEntry } from '@/features/book/lib/book-editions'
+import { formatDate, formatList, formatPercent } from '@/i18n/formatters'
 
 const props = withDefaults(
   defineProps<{
@@ -42,13 +40,6 @@ const rows = computed(() =>
     const progress = missing ? null : (summary.progress ?? null)
     const finished = progress?.finished === true
     const percent = progress && !finished ? formatPercent(progress.percentage / 100) : null
-    const formats = formatConjunctionList(summary.formats.map((format) => formatKeyCode(format)))
-    const labelParams = { label: entry.label, formats, library: summary.libraryName }
-    let ariaLabel: string
-    if (missing) ariaLabel = t('book.editions.strip.pillMissing', labelParams)
-    else if (finished) ariaLabel = t('book.editions.strip.pillFinished', labelParams)
-    else if (percent) ariaLabel = t('book.editions.strip.pillProgress', { ...labelParams, percent })
-    else ariaLabel = t('book.editions.strip.pill', labelParams)
 
     const narrators = summary.narrators ?? []
     const canMakeMain = props.canMakeMain && !summary.isLead
@@ -58,8 +49,7 @@ const rows = computed(() =>
       label: entry.label,
       current: entry.current,
       isLead: summary.isLead,
-      formats: summary.formats,
-      ariaLabel,
+      ariaLabel: editionAriaLabel(entry),
       place:
         summary.title && currentTitle.value && summary.title !== currentTitle.value
           ? t('book.editions.table.titleInLibrary', { title: summary.title, library: summary.libraryName })
@@ -96,11 +86,10 @@ function handleRemove(row: Row): void {
   <div class="@container" data-testid="editions-table">
     <div class="overflow-hidden rounded-[10px] border border-border bg-card">
       <div
-        class="hidden h-[34px] items-center gap-x-4 border-b border-border ps-3.5 pe-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground @min-[56rem]:grid @min-[56rem]:grid-cols-[minmax(0,1.5fr)_96px_minmax(0,1.1fr)_minmax(0,1fr)_150px_28px]"
+        class="hidden h-[34px] items-center gap-x-4 border-b border-border ps-3.5 pe-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground @min-[56rem]:grid @min-[56rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1fr)_150px_28px]"
         aria-hidden="true"
       >
         <span>{{ t('book.editions.table.edition') }}</span>
-        <span>{{ t('book.editions.table.format') }}</span>
         <span>{{ t('book.editions.table.published') }}</span>
         <span>{{ t('book.editions.table.narratedBy') }}</span>
         <span>{{ t('book.editions.table.yourReading') }}</span>
@@ -111,7 +100,7 @@ function handleRemove(row: Row): void {
         <li
           v-for="row in rows"
           :key="row.bookId"
-          class="relative grid h-[68px] grid-cols-[minmax(0,1fr)_28px] items-center gap-x-3 border-t border-border ps-3 pe-2 transition-colors first:border-t-0 @min-[56rem]:h-16 @min-[56rem]:grid-cols-[minmax(0,1.5fr)_96px_minmax(0,1.1fr)_minmax(0,1fr)_150px_28px] @min-[56rem]:gap-x-4 @min-[56rem]:ps-3.5"
+          class="relative grid h-[68px] grid-cols-[minmax(0,1fr)_28px] items-center gap-x-3 border-t border-border ps-3 pe-2 transition-colors first:border-t-0 @min-[56rem]:h-16 @min-[56rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1.1fr)_minmax(0,1fr)_150px_28px] @min-[56rem]:gap-x-4 @min-[56rem]:ps-3.5"
           :class="row.current ? 'bg-primary/9' : 'hover:bg-muted/55'"
           data-testid="edition-row"
         >
@@ -148,13 +137,6 @@ function handleRemove(row: Row): void {
             <div class="hidden truncate text-xs leading-[17px] text-muted-foreground @min-[56rem]:block" dir="auto">{{ row.place }}</div>
 
             <div class="mt-1 flex min-w-0 items-center gap-1.5 text-xs leading-[17px] text-muted-foreground @min-[56rem]:hidden">
-              <BookFormatChip
-                v-for="format in row.formats"
-                :key="format"
-                :format-key="format"
-                class="shrink-0 rounded-full px-1.5 py-0 text-[10px] leading-4 tracking-wider"
-                aria-hidden="true"
-              />
               <span v-if="row.year !== null" class="shrink-0 tabular-nums">{{ row.year }}</span>
               <template v-if="row.missing">
                 <span aria-hidden="true">&middot;</span>
@@ -176,16 +158,6 @@ function handleRemove(row: Row): void {
                 </span>
               </template>
             </div>
-          </div>
-
-          <div class="hidden min-w-0 gap-1 @min-[56rem]:flex">
-            <BookFormatChip
-              v-for="format in row.formats"
-              :key="format"
-              :format-key="format"
-              class="shrink-0 rounded-full px-1.5 py-0 text-[10px] leading-4 tracking-wider"
-              aria-hidden="true"
-            />
           </div>
 
           <div class="hidden min-w-0 @min-[56rem]:block">

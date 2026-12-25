@@ -23,7 +23,6 @@ import { canMutateCollection } from '@/features/collection/lib/collection-access
 import { usePageTitle } from '@/composables/usePageTitle'
 import { entityCount } from '@/lib/entity-count'
 import { cn } from '@/lib/utils'
-import { normalizeCoverAspectRatio, type CoverAspectRatio } from '@bookorbit/types'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -41,19 +40,15 @@ const {
 } = useCollections()
 const collectionNotFound = ref(false)
 const collection = computed(() => collections.value.find((c) => c.id === collectionId.value))
-const coverAspectRatio = computed<CoverAspectRatio>(() => normalizeCoverAspectRatio(collection.value?.coverAspectRatio))
 const isCollectionOwner = computed(() => canMutateCollection(collection.value))
 
 const page = useBookListPage({
   viewType: 'collection',
   scopeId: collectionId,
   listEndpoint: (id) => `/api/v1/collections/${id}/books/query`,
-  bucketsEndpoint: (id) => `/api/v1/collections/${id}/books/jump-buckets`,
   listing: (id) => ({ kind: 'collection', id }),
   defaultSort: COLLECTION_DEFAULT_SORT,
-  initialSort: COLLECTION_DEFAULT_SORT,
   collapseScope: (id) => ({ collectionId: id }),
-  coverAspectRatio,
   backupFilePrefix: 'collection',
 })
 

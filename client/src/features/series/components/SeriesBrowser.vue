@@ -11,26 +11,21 @@ import BrowseSearchField from '@/components/browse-header/BrowseSearchField.vue'
 import BrowseSortControl from '@/components/browse-header/BrowseSortControl.vue'
 import BrowseInlineGroup from '@/components/browse-header/BrowseInlineGroup.vue'
 import BrowseLibraryPicker from '@/components/browse-header/BrowseLibraryPicker.vue'
-import BrowseViewControls from '@/components/browse-header/BrowseViewControls.vue'
 import { barButton, barButtonOn, barDivider } from '@/components/browse-header/browse-header'
-import ViewHeaderDisplayControls from '@/components/view-header/ViewHeaderDisplayControls.vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { formatNumber } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
-import type { BookViewMode } from '@/composables/useDisplaySettings'
 import { useBookEvents } from '@/features/book/composables/useBookEvents'
 import { useScrollRestoreOnActivate } from '@/features/book/composables/useScrollRestoreOnActivate'
 import { useLibraries } from '@/features/library/composables/useLibraries'
 import { useAppInfo } from '@/features/settings/composables/useAppInfo'
 import { storage } from '@/services/storage'
-import SeriesGridCard from './SeriesGridCard.vue'
 import SeriesIndexTable from './SeriesIndexTable.vue'
 import SeriesStatusTabs from './SeriesStatusTabs.vue'
-import SeriesVolumeLegend from './SeriesVolumeLegend.vue'
 import { useSeriesList } from '../composables/useSeriesList'
 import { groupSeries } from '../lib/series-grouping'
 import { seriesLocation } from '../lib/series-location'
-import type { CompletionStatus, SeriesGrouping, SeriesListSort, SeriesViewMode, SortDirection } from '../types/series'
+import type { CompletionStatus, SeriesGrouping, SeriesListSort, SortDirection } from '../types/series'
 
 /** The page listing every series of one kind: `/series` for book series, `/magazines` for magazines. */
 const props = defineProps<{ kind: SeriesKind }>()
@@ -56,17 +51,7 @@ const { items, total, facets, loading, error, hasMore, q, sort, order, libraryId
 )
 
 const storagePrefix = `bookorbit:${routeName}`
-const CARD_WIDTH_KEY = `${storagePrefix}CardWidth`
-const GRID_GAP_KEY = `${storagePrefix}GridGap`
-const VIEW_MODE_KEY = `${storagePrefix}ViewMode`
 const GROUPING_KEY = `${storagePrefix}Grouping`
-
-const CARD_WIDTH_DEFAULT = 300
-const CARD_WIDTH_MIN = 200
-const CARD_WIDTH_MAX = 420
-const GRID_GAP_MIN = 8
-const GRID_GAP_MAX = 40
-const INITIAL_SKELETON_COUNT = 18
 
 const hydrating = ref(true)
 const suppressAutoReload = ref(false)
@@ -74,13 +59,6 @@ const initialLoadComplete = ref(false)
 
 const sentinel = ref<HTMLElement | null>(null)
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(value, min), max)
-}
-
-const cardWidth = ref(clamp(storage.get(CARD_WIDTH_KEY, CARD_WIDTH_DEFAULT), CARD_WIDTH_MIN, CARD_WIDTH_MAX))
-const gridGap = ref(clamp(storage.get(GRID_GAP_KEY, 18), GRID_GAP_MIN, GRID_GAP_MAX))
-const viewMode = ref<SeriesViewMode>(parseViewMode(storage.get<string>(VIEW_MODE_KEY, 'cards')))
 const grouping = ref<SeriesGrouping>(parseGrouping(storage.get<string>(GROUPING_KEY, 'none')))
 
 /** The list has no size control of its own, so its rows keep one comfortable height. */
@@ -170,12 +148,6 @@ const errorText = computed(() => (error.value && isMagazines ? t('magazines.list
 
 const groups = computed(() => groupSeries(items.value, grouping.value, statusGroupLabels.value))
 
-const headerViewMode = computed<BookViewMode>(() => (viewMode.value === 'cards' ? 'grid' : 'list'))
-
-function parseViewMode(value: unknown): SeriesViewMode {
-  return value === 'list' ? 'list' : 'cards'
-}
-
 function parseGrouping(value: unknown): SeriesGrouping {
   return value === 'letter' || value === 'library' || value === 'status' ? value : 'none'
 }
@@ -251,22 +223,6 @@ function resetSort() {
 
 function handleGroupingUpdate(value: unknown) {
   if (value === 'none' || value === 'letter' || value === 'library' || value === 'status') grouping.value = value
-}
-
-function handleCardWidthUpdate(value: number) {
-  cardWidth.value = value
-}
-
-function handleGridGapUpdate(value: number) {
-  gridGap.value = value
-}
-
-function setViewMode(mode: SeriesViewMode) {
-  viewMode.value = mode
-}
-
-function handleHeaderViewMode(mode: BookViewMode) {
-  setViewMode(mode === 'list' ? 'list' : 'cards')
 }
 
 function setCompletionStatus(value: CompletionStatus | null) {
@@ -390,28 +346,6 @@ watch(
   { flush: 'post' },
 )
 
-watch(cardWidth, (value) => {
-  const normalized = clamp(value, CARD_WIDTH_MIN, CARD_WIDTH_MAX)
-  if (normalized !== value) {
-    cardWidth.value = normalized
-    return
-  }
-  storage.set(CARD_WIDTH_KEY, normalized)
-})
-
-watch(gridGap, (value) => {
-  const normalized = clamp(value, GRID_GAP_MIN, GRID_GAP_MAX)
-  if (normalized !== value) {
-    gridGap.value = normalized
-    return
-  }
-  storage.set(GRID_GAP_KEY, normalized)
-})
-
-watch(viewMode, (value) => {
-  storage.set(VIEW_MODE_KEY, value)
-})
-
 watch(grouping, (value) => storage.set(GROUPING_KEY, value))
 </script>
 
@@ -513,54 +447,13 @@ watch(grouping, (value) => storage.set(GROUPING_KEY, value))
           :model-value="libraryId"
           @update:model-value="setLibraryId"
         />
-        <span :class="groupDivider" aria-hidden="true" />
-        <BrowseViewControls
-          :view-mode="headerViewMode"
-          :allowed-view-modes="['grid', 'list']"
-          :show-selection="false"
-          :show-display="viewMode === 'cards'"
-          @update:view-mode="handleHeaderViewMode"
-        >
-          <template #display>
-            <ViewHeaderDisplayControls
-              view-mode="grid"
-              :cover-size="cardWidth"
-              :grid-gap="gridGap"
-              :cover-size-min="CARD_WIDTH_MIN"
-              :cover-size-max="CARD_WIDTH_MAX"
-              :cover-size-step="20"
-              :grid-gap-min="GRID_GAP_MIN"
-              :grid-gap-max="GRID_GAP_MAX"
-              @update:cover-size="handleCardWidthUpdate"
-              @update:grid-gap="handleGridGapUpdate"
-            >
-              <template #extra>
-                <div class="space-y-2 border-t border-border pt-3">
-                  <span class="text-xs text-muted-foreground">{{
-                    isMagazines ? t('magazines.list.legend') : t('components.browseHeader.legend')
-                  }}</span>
-                  <SeriesVolumeLegend :kind="kind" class="flex-wrap gap-x-3 gap-y-1.5" />
-                </div>
-              </template>
-            </ViewHeaderDisplayControls>
-          </template>
-        </BrowseViewControls>
       </template>
     </BrowseHeader>
 
     <p class="sr-only" role="status">{{ announcement }}</p>
     <main ref="mainRef" class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-2" :aria-busy="loading">
       <template v-if="showSkeleton">
-        <div v-if="viewMode === 'cards'" class="series-grid grid" :style="{ '--series-card-width': `${cardWidth}px`, gap: `${gridGap}px` }">
-          <div v-for="n in INITIAL_SKELETON_COUNT" :key="n" class="overflow-hidden rounded-xl border border-border bg-card">
-            <div class="animate-pulse bg-muted/80" style="aspect-ratio: 5 / 4" />
-            <div class="space-y-2 px-3 py-3">
-              <div class="h-3.5 w-2/3 rounded-xs bg-muted/80" />
-              <div class="h-3 w-1/2 rounded-xs bg-muted/70" />
-            </div>
-          </div>
-        </div>
-        <div v-else class="overflow-hidden rounded-xl border border-border bg-card">
+        <div class="overflow-hidden rounded-xl border border-border bg-card">
           <div v-for="n in 12" :key="n" class="flex items-center gap-3 border-b border-border px-3.5 py-3 last:border-b-0">
             <div class="h-10 w-7 shrink-0 animate-pulse rounded-xs bg-muted/80" />
             <div class="min-w-0 flex-1 space-y-2">
@@ -573,21 +466,7 @@ watch(grouping, (value) => storage.set(GROUPING_KEY, value))
       </template>
 
       <template v-else-if="items.length > 0">
-        <div v-if="viewMode === 'cards'" class="flex flex-col">
-          <template v-for="group in groups" :key="group.key">
-            <div v-if="group.label" class="flex items-center gap-2.5 pb-2 pt-4 text-[12.5px] font-bold tracking-[0.03em] text-foreground first:pt-0">
-              <span>{{ group.label }}</span>
-              <span class="font-medium tabular-nums text-muted-foreground">{{ group.items.length }}</span>
-              <span class="h-px flex-1 bg-border" />
-            </div>
-            <div class="series-grid grid" :style="{ '--series-card-width': `${cardWidth}px`, gap: `${gridGap}px` }">
-              <SeriesGridCard v-for="series in group.items" :key="series.id" :series="series" @open="openSeries" />
-            </div>
-          </template>
-        </div>
-
         <SeriesIndexTable
-          v-else
           :groups="groups"
           :sort="sort"
           :order="order"
@@ -647,26 +526,5 @@ watch(grouping, (value) => storage.set(GROUPING_KEY, value))
   display: none;
   width: 0;
   height: 0;
-}
-
-.series-grid {
-  grid-template-columns: repeat(auto-fill, minmax(var(--series-card-width), 1fr));
-}
-
-/* Two fixed columns on a small tablet: auto-fill would leave one enormous card in the band
-   between a phone row and the point where a second column fits on its own. */
-@media (min-width: 520px) and (max-width: 833px) {
-  .series-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 12px !important;
-  }
-}
-
-/* Phone: the card turns on its side rather than shrinking below legible. */
-@media (max-width: 519px) {
-  .series-grid {
-    grid-template-columns: 1fr !important;
-    gap: 9px !important;
-  }
 }
 </style>

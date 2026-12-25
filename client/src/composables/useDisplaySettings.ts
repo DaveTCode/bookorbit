@@ -156,11 +156,10 @@ const portraitGridGap = ref(normalizePositiveInteger(storage.get('portraitGridGa
 const squareGridGap = ref(normalizePositiveInteger(storage.get('squareGridGap', gridGap.value), gridGap.value, 1, 80))
 
 function normalizeViewMode(v: unknown): BookViewMode {
-  if (typeof v === 'string' && BOOK_VIEW_MODES.includes(v as BookViewMode)) return v as BookViewMode
-  return 'grid'
+  return v === 'table' ? 'table' : 'list'
 }
 
-const viewMode = ref<BookViewMode>(normalizeViewMode(storage.get('viewMode', 'grid')))
+const viewMode = ref<BookViewMode>(normalizeViewMode(storage.get('viewMode', 'list')))
 const cardOverlays = ref<CardOverlayKey[]>(normalizeCardOverlays(storage.get('cardOverlays', DEFAULT_CARD_OVERLAYS)))
 const formatBadgeStyle = ref<FormatBadgeStyle>(normalizeFormatBadgeStyle(storage.get('formatBadgeStyle', DEFAULT_FORMAT_BADGE_STYLE)))
 const showJumpRails = ref(storage.get<boolean>('showJumpRails', true) !== false)
@@ -266,7 +265,7 @@ export function sanitizeDisplayPreferences(raw: unknown): Partial<DisplayPrefere
   if (typeof obj.gridGap === 'number') out.gridGap = normalizePositiveInteger(obj.gridGap, DEFAULT_GRID_GAP, 1, 80)
   if (typeof obj.portraitGridGap === 'number') out.portraitGridGap = normalizePositiveInteger(obj.portraitGridGap, DEFAULT_GRID_GAP, 1, 80)
   if (typeof obj.squareGridGap === 'number') out.squareGridGap = normalizePositiveInteger(obj.squareGridGap, DEFAULT_GRID_GAP, 1, 80)
-  if (BOOK_VIEW_MODES.includes(obj.viewMode as BookViewMode)) out.viewMode = obj.viewMode as BookViewMode
+  if (BOOK_VIEW_MODES.includes(obj.viewMode as BookViewMode)) out.viewMode = normalizeViewMode(obj.viewMode)
   if (Array.isArray(obj.cardOverlays)) out.cardOverlays = normalizeCardOverlays(obj.cardOverlays)
   if (FORMAT_BADGE_STYLES.includes(obj.formatBadgeStyle as FormatBadgeStyle)) out.formatBadgeStyle = obj.formatBadgeStyle as FormatBadgeStyle
   if (typeof obj.showJumpRails === 'boolean') out.showJumpRails = obj.showJumpRails
@@ -318,7 +317,7 @@ export function applyDisplayPreferences(raw: unknown): void {
   if (prefs.gridGap !== undefined) gridGap.value = prefs.gridGap
   if (prefs.portraitGridGap !== undefined) portraitGridGap.value = prefs.portraitGridGap
   if (prefs.squareGridGap !== undefined) squareGridGap.value = prefs.squareGridGap
-  if (prefs.viewMode !== undefined) viewMode.value = prefs.viewMode
+  if (prefs.viewMode !== undefined) viewMode.value = normalizeViewMode(prefs.viewMode)
   if (prefs.cardOverlays !== undefined) cardOverlays.value = prefs.cardOverlays
   if (prefs.formatBadgeStyle !== undefined) formatBadgeStyle.value = prefs.formatBadgeStyle
   if (prefs.showJumpRails !== undefined) showJumpRails.value = prefs.showJumpRails

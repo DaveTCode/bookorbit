@@ -297,16 +297,16 @@ describe('useBookBulkActions', () => {
     mocks.api.mockResolvedValue({ ok: true })
     const selectedIds = ref(new Set([1, 2, 3]))
     const books = ref([
-      makeBook({ id: 1, language: 'en', lockedFields: [] }),
-      makeBook({ id: 2, language: 'de', lockedFields: ['language'] }),
-      makeBook({ id: 3, language: 'it', lockedFields: [] }),
+      makeBook({ id: 1, publisher: 'A', lockedFields: [] }),
+      makeBook({ id: 2, publisher: 'B', lockedFields: ['publisher'] }),
+      makeBook({ id: 3, publisher: 'C', lockedFields: [] }),
     ])
 
     const { handleBulkSetField } = useBookBulkActions(selectedIds, vi.fn(), books)
 
-    await handleBulkSetField('language', 'fr')
+    await handleBulkSetField('publisher', 'D')
 
-    expect(books.value.map((book) => book.language)).toEqual(['fr', 'de', 'fr'])
+    expect(books.value.map((book) => book.publisher)).toEqual(['D', 'B', 'D'])
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Updated 2 books; 1 locked book skipped')
   })
 
@@ -422,15 +422,15 @@ describe('useBookBulkActions', () => {
 
     const { handleBulkSetField } = useBookBulkActions(selectedIds, vi.fn(), undefined, undefined, querySelection)
 
-    await handleBulkSetField('language', 'fr')
+    await handleBulkSetField('publisher', 'D')
 
     expect(mocks.api).toHaveBeenCalledWith(
       '/api/v1/books/bulk-set-metadata',
       expect.objectContaining({
         body: JSON.stringify({
           query: { libraryId: 5, filter: { type: 'group', join: 'AND', rules: [] }, q: 'space opera' },
-          field: 'language',
-          value: 'fr',
+          field: 'publisher',
+          value: 'D',
         }),
       }),
     )

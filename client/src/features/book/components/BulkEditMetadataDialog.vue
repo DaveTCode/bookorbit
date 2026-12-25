@@ -7,7 +7,7 @@ import SeriesMembershipEditor from '@/features/book/components/detail/tabs/Serie
 import { useAuthorSearch } from '@/features/book/composables/useAuthorSearch'
 import { useGenreSearch, useTagSearch } from '@/features/book/composables/useTagSearch'
 import { useNarratorSearch } from '@/features/book/composables/useNarratorSearch'
-import { usePublisherSearch, useSeriesNameSearch, useLanguageSearch } from '@/features/book/composables/useMetadataFieldSearch'
+import { usePublisherSearch, useSeriesNameSearch } from '@/features/book/composables/useMetadataFieldSearch'
 import type { BulkEditFields, ArrayMode } from '@/features/book/composables/useBulkEditMetadata'
 import { normalizeSeriesMemberships, type EditableSeriesMembership } from '@/features/book/composables/useMetadataEditor'
 import {
@@ -40,7 +40,7 @@ type FieldKey = BulkEditableField | ScalarFieldKey
 type YearFieldKey = 'publishedYear' | 'originalPublishedYear'
 
 const ARRAY_FIELDS = BULK_EDITABLE_ARRAY_FIELDS
-const SCALAR_FIELDS: readonly ScalarFieldKey[] = ['seriesName', 'publisher', 'editionName', 'language', 'publishedYear', 'originalPublishedYear']
+const SCALAR_FIELDS: readonly ScalarFieldKey[] = ['seriesName', 'publisher', 'editionName', 'publishedYear', 'originalPublishedYear']
 const YEAR_FIELDS: readonly YearFieldKey[] = ['publishedYear', 'originalPublishedYear']
 const MIN_STORED_YEAR = 1
 const MAX_STORED_YEAR = 2200
@@ -64,7 +64,6 @@ const { search: searchTags } = useTagSearch()
 const { search: searchNarrators } = useNarratorSearch()
 const { search: searchPublishers } = usePublisherSearch()
 const { search: searchSeries } = useSeriesNameSearch()
-const { search: searchLanguages } = useLanguageSearch()
 
 const SEARCH_FNS: Record<ArrayFieldKey, (q: string) => Promise<string[]>> = {
   authors: searchAuthors,
@@ -76,7 +75,6 @@ const SEARCH_FNS: Record<ArrayFieldKey, (q: string) => Promise<string[]>> = {
 const SUGGESTION_FNS: Partial<Record<ScalarFieldKey, (q: string) => Promise<string[]>>> = {
   seriesName: searchSeries,
   publisher: searchPublishers,
-  language: searchLanguages,
 }
 
 const enabledFields = reactive<Record<FieldKey, boolean>>({
@@ -87,7 +85,6 @@ const enabledFields = reactive<Record<FieldKey, boolean>>({
   seriesName: false,
   publisher: false,
   editionName: false,
-  language: false,
   publishedYear: false,
   originalPublishedYear: false,
 })
@@ -110,7 +107,6 @@ const scalarValues = reactive<Record<ScalarFieldKey, string>>({
   seriesName: '',
   publisher: '',
   editionName: '',
-  language: '',
   publishedYear: '',
   originalPublishedYear: '',
 })

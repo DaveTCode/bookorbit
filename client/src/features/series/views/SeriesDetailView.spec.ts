@@ -193,33 +193,14 @@ function makeSeriesInfo(overrides: Partial<SeriesDetail> = {}): SeriesDetail {
   }
 }
 
-const VirtualBookGridStub = defineComponent({
-  name: 'VirtualBookGrid',
-  props: {
-    books: {
-      type: Array as PropType<BookCard[]>,
-      required: true,
-    },
-    mediaKind: {
-      type: String,
-      default: null,
-    },
-  },
+const BookListRowStub = defineComponent({
+  name: 'BookListRow',
+  props: { book: { type: Object as PropType<BookCard>, required: true } },
   emits: ['action', 'update:book'],
-  setup(props) {
-    const bookIds = computed(() => props.books.map((book) => book.id).join(','))
-    return { bookIds }
-  },
-  template: `
-    <div data-testid="virtual-book-grid" :data-book-ids="bookIds" :data-media-kind="mediaKind || ''">
-      <button v-for="book in books" :key="'add-' + book.id" :data-testid="'grid-add-action-' + book.id" @click="$emit('action', book, 'add-to-collection')">
-        add
-      </button>
-      <button v-for="book in books" :key="'quick-' + book.id" :data-testid="'grid-quick-action-' + book.id" @click="$emit('action', book, 'quick-view')">
-        quick
-      </button>
-    </div>
-  `,
+  template: `<div data-testid="book-list-row" :data-book-id="book.id">
+    <button :data-testid="'row-add-action-' + book.id" @click="$emit('action', 'add-to-collection')">add</button>
+    <button :data-testid="'row-quick-action-' + book.id" @click="$emit('action', 'quick-view')">quick</button>
+    </div>`,
 })
 
 const BookCoverArtworkStub = defineComponent({
@@ -287,7 +268,7 @@ function mountView() {
   return mount(SeriesDetailView, {
     global: {
       stubs: {
-        VirtualBookGrid: VirtualBookGridStub,
+        BookListRow: BookListRowStub,
         AddToCollectionSheet: AddToCollectionSheetStub,
         BookCoverArtwork: BookCoverArtworkStub,
         BookQuickView: BookQuickViewStub,
@@ -389,14 +370,11 @@ describe('SeriesDetailView', () => {
     wrapper.unmount()
   })
 
-  it('renders book grids without depending on global view mode', async () => {
+  it('renders a single list without depending on global view mode', async () => {
     const wrapper = mountView()
     await nextTick()
-
-    expect(wrapper.find('[data-testid="virtual-book-grid"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="virtual-book-grid"]')).toHaveLength(1)
-    expect(wrapper.find('[data-testid="series-books-section-heading"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="series-media-group-books"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="book-list-row"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="series-books-section-heading"]').exists()).toBe(true)
   })
 
   it('falls back to book counts when a server does not return volume counts', async () => {
@@ -593,87 +571,25 @@ describe('SeriesDetailView', () => {
     expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
   })
 
-  it('shows grouped media sections with labels and counts by default', async () => {
-    mocks.items = ref([
-      makeBook({ id: 7, files: [{ id: 1, format: 'epub', role: 'primary', sizeBytes: null }] }),
-      makeBook({ id: 8, files: [{ id: 2, format: 'pdf', role: 'primary', sizeBytes: null }] }),
-      makeBook({ id: 9, files: [{ id: 3, format: 'm4b', role: 'primary', sizeBytes: null }] }),
-      makeBook({ id: 10, files: [{ id: 4, format: 'cbz', role: 'primary', sizeBytes: null }] }),
-    ])
-    mocks.total = ref(4)
-    mocks.seriesInfo = ref({ ...makeSeriesInfo(), bookCount: 4 })
-
-    const wrapper = mountView()
-    await nextTick()
-
-    const booksGroup = wrapper.get('[data-testid="series-media-group-books"]')
-    const audiobooksGroup = wrapper.get('[data-testid="series-media-group-audiobooks"]')
-    const comicsGroup = wrapper.get('[data-testid="series-media-group-comics"]')
-
-    expect(wrapper.find('[data-testid="series-books-section-heading"]').exists()).toBe(false)
-    expect(booksGroup.text()).toContain('Books')
-    expect(booksGroup.text()).toContain('2')
-    expect(booksGroup.get('[data-testid="virtual-book-grid"]').attributes('data-book-ids')).toBe('7,8')
-    expect(audiobooksGroup.text()).toContain('Audiobooks')
-    expect(audiobooksGroup.text()).toContain('1')
-    expect(audiobooksGroup.get('[data-testid="virtual-book-grid"]').attributes('data-book-ids')).toBe('9')
-    expect(comicsGroup.text()).toContain('Comics')
-    expect(comicsGroup.text()).toContain('1')
-    expect(comicsGroup.get('[data-testid="virtual-book-grid"]').attributes('data-book-ids')).toBe('10')
-  })
-
-  it('shows a mixed ebook and audiobook in both media sections', async () => {
+  it('keeps one ordered row per story even with an old group preference and multiple files', async () => {
+    localStorage.setItem(GROUP_BY_MEDIA_STORAGE_KEY, 'true')
     mocks.items = ref([
       makeBook({
         id: 7,
         files: [
           { id: 1, format: 'epub', role: 'primary', sizeBytes: null },
-          { id: 2, format: 'm4b', role: 'content', sizeBytes: null },
+          { id: 2, format: 'pdf', role: 'content', sizeBytes: null },
         ],
       }),
+      makeBook({ id: 8 }),
     ])
-
     const wrapper = mountView()
     await nextTick()
-
-    const booksGrid = wrapper.get('[data-testid="series-media-group-books"] [data-testid="virtual-book-grid"]')
-    const audiobooksGrid = wrapper.get('[data-testid="series-media-group-audiobooks"] [data-testid="virtual-book-grid"]')
-    expect(booksGrid.attributes('data-book-ids')).toBe('7')
-    expect(booksGrid.attributes('data-media-kind')).toBe('ebook')
-    expect(audiobooksGrid.attributes('data-book-ids')).toBe('7')
-    expect(audiobooksGrid.attributes('data-media-kind')).toBe('audiobook')
-    expect(wrapper.find('[data-testid="series-media-group-comics"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="book-list-row"]').map((row) => row.attributes('data-book-id'))).toEqual(['7', '8'])
+    expect(wrapper.find('[data-testid="series-group-by-media-toggle"]').exists()).toBe(false)
   })
 
-  it('switches between grouped and plain grid rendering', async () => {
-    mocks.items = ref([
-      makeBook({ id: 7, files: [{ id: 1, format: 'epub', role: 'primary', sizeBytes: null }] }),
-      makeBook({ id: 8, files: [{ id: 2, format: 'm4b', role: 'primary', sizeBytes: null }] }),
-      makeBook({ id: 9, files: [{ id: 3, format: 'cbz', role: 'primary', sizeBytes: null }] }),
-    ])
-    mocks.total = ref(3)
-    mocks.seriesInfo = ref({ ...makeSeriesInfo(), bookCount: 3 })
-
-    const wrapper = mountView()
-    await nextTick()
-
-    expect(wrapper.find('[data-testid="series-books-section-heading"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="series-media-group-books"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-testid="virtual-book-grid"]')).toHaveLength(3)
-
-    await wrapper.get('[data-testid="series-group-by-media-toggle"]').trigger('click')
-    await nextTick()
-
-    expect(wrapper.get('[data-testid="series-books-section-heading"]').text()).toBe('Books')
-    expect(wrapper.find('[data-testid="series-media-group-books"]').exists()).toBe(false)
-    const grids = wrapper.findAll('[data-testid="virtual-book-grid"]')
-    expect(grids).toHaveLength(1)
-    expect(grids[0]?.attributes('data-book-ids')).toBe('7,8,9')
-    expect(localStorage.getItem(GROUP_BY_MEDIA_STORAGE_KEY)).toBe('false')
-  })
-
-  it('loads the stored group by media preference', async () => {
-    localStorage.setItem(GROUP_BY_MEDIA_STORAGE_KEY, 'false')
+  it('opens AddToCollectionSheet with the clicked book id from row actions', async () => {
     mocks.items = ref([
       makeBook({ id: 7, files: [{ id: 1, format: 'epub', role: 'primary', sizeBytes: null }] }),
       makeBook({ id: 8, files: [{ id: 2, format: 'm4b', role: 'primary', sizeBytes: null }] }),
@@ -684,24 +600,7 @@ describe('SeriesDetailView', () => {
     const wrapper = mountView()
     await nextTick()
 
-    expect(wrapper.get('[data-testid="series-books-section-heading"]').text()).toBe('Books')
-    expect(wrapper.find('[data-testid="series-media-group-books"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="series-media-group-audiobooks"]').exists()).toBe(false)
-    expect(wrapper.findAll('[data-testid="virtual-book-grid"]')).toHaveLength(1)
-  })
-
-  it('opens AddToCollectionSheet with the clicked book id from grid actions', async () => {
-    mocks.items = ref([
-      makeBook({ id: 7, files: [{ id: 1, format: 'epub', role: 'primary', sizeBytes: null }] }),
-      makeBook({ id: 8, files: [{ id: 2, format: 'm4b', role: 'primary', sizeBytes: null }] }),
-    ])
-    mocks.total = ref(2)
-    mocks.seriesInfo = ref({ ...makeSeriesInfo(), bookCount: 2 })
-
-    const wrapper = mountView()
-    await nextTick()
-
-    await wrapper.get('[data-testid="grid-add-action-8"]').trigger('click')
+    await wrapper.get('[data-testid="row-add-action-8"]').trigger('click')
 
     const sheet = wrapper.get('[data-testid="collection-sheet"]')
     expect(sheet.attributes('data-open')).toBe('true')
@@ -712,8 +611,8 @@ describe('SeriesDetailView', () => {
     const wrapper = mountView()
     await nextTick()
 
-    await wrapper.get('[data-testid="grid-add-action-7"]').trigger('click')
-    await wrapper.get('[data-testid="grid-quick-action-7"]').trigger('click')
+    await wrapper.get('[data-testid="row-add-action-7"]').trigger('click')
+    await wrapper.get('[data-testid="row-quick-action-7"]').trigger('click')
 
     const quickView = wrapper.get('[data-testid="quick-view"]')
     expect(quickView.attributes('data-open')).toBe('true')
@@ -727,7 +626,7 @@ describe('SeriesDetailView', () => {
     const wrapper = mountView()
     await nextTick()
 
-    await wrapper.get('[data-testid="grid-add-action-7"]').trigger('click')
+    await wrapper.get('[data-testid="row-add-action-7"]').trigger('click')
     await wrapper.get('[data-testid="collection-sheet-close"]').trigger('click')
 
     const sheet = wrapper.get('[data-testid="collection-sheet"]')
@@ -874,7 +773,7 @@ describe('SeriesDetailView', () => {
       expect(mocks.routerReplace).toHaveBeenCalledExactlyOnceWith(magazinePage)
       expect(mocks.routerPush).not.toHaveBeenCalled()
       expect(wrapper.find('h1').exists()).toBe(false)
-      expect(wrapper.find('[data-testid="virtual-book-grid"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="book-list-row"]').exists()).toBe(false)
       expect(mocks.setBookContext).not.toHaveBeenCalled()
     })
 
@@ -886,7 +785,7 @@ describe('SeriesDetailView', () => {
         setup: () => ({ shown }),
         template: '<KeepAlive><SeriesDetailView v-if="shown" /></KeepAlive>',
       })
-      mount(Host, { global: { stubs: { VirtualBookGrid: VirtualBookGridStub, SeriesBookDialogs: true, EntityNotFound: true } } })
+      mount(Host, { global: { stubs: { BookListRow: BookListRowStub, SeriesBookDialogs: true, EntityNotFound: true } } })
       await flushPromises()
       mocks.seriesInfo.value = makeSeriesInfo({ kind: 'periodical' })
       await flushPromises()

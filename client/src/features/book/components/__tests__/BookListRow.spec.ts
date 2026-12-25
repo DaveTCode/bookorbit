@@ -146,9 +146,9 @@ const collapsedSeriesBook: BookCard = {
 }
 
 describe('BookListRow - cover-free compatibility', () => {
-  it.each([false, true])('keeps legacy covered stories navigable with textOnly=%s', async (textOnly) => {
+  it('keeps legacy covered stories navigable', async () => {
     const wrapper = mount(BookListRow, {
-      props: { book: { ...presentBook, hasCover: true }, textOnly },
+      props: { book: { ...presentBook, hasCover: true } },
       global: globalStubs,
     })
 
@@ -161,9 +161,9 @@ describe('BookListRow - cover-free compatibility', () => {
     wrapper.unmount()
   })
 
-  it.each([false, true])('keeps legacy collapsed series navigable without artwork with textOnly=%s', async (textOnly) => {
+  it('keeps legacy collapsed series navigable without artwork', async () => {
     const wrapper = mount(BookListRow, {
-      props: { book: { ...collapsedSeriesBook, hasCover: true }, textOnly },
+      props: { book: { ...collapsedSeriesBook, hasCover: true } },
       global: globalStubs,
     })
 
@@ -181,7 +181,7 @@ describe('BookListRow - missing state', () => {
   it('renders a text-only story without jackets or format chips while retaining ratings, series and read actions', async () => {
     const communityRating = 4.37
     const wrapper = mount(BookListRow, {
-      props: { book: { ...presentBook, communityRating, seriesId: 99, seriesName: 'The Series', seriesIndex: '1' }, textOnly: true },
+      props: { book: { ...presentBook, communityRating, seriesId: 99, seriesName: 'The Series', seriesIndex: '1' } },
       global: globalStubs,
     })
     expect(wrapper.find('img').exists()).toBe(false)
@@ -241,12 +241,10 @@ describe('BookListRow - present state', () => {
     expect(routerPushMock).not.toHaveBeenCalled()
   })
 
-  it('opens the reader from the format button', async () => {
+  it('opens the primary file directly without naming its format', async () => {
     const wrapper = mount(BookListRow, { props: { book: presentBook }, global: globalStubs })
 
-    const formatButton = wrapper.findAll('button').find((button) => button.text() === 'EPUB')
-    expect(formatButton).toBeDefined()
-    await formatButton!.trigger('click')
+    await wrapper.get('button[aria-label="Read"]').trigger('click')
 
     expect(routerPushMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'reader', params: { bookId: 2, fileId: 10 } }))
     expect(routerPushMock).not.toHaveBeenCalledWith({ name: 'book-detail', params: { bookId: 2 } })
@@ -263,21 +261,24 @@ describe('BookListRow - present state', () => {
     expect(wrapper.find('[class*="bg-amber-500"]').exists()).toBe(false)
   })
 
-  it('marks the EPUB format button for media-overlay read-along files', () => {
+  it('renders description text and real tags alongside genre without language or format', () => {
     const wrapper = mount(BookListRow, {
       props: {
         book: {
           ...presentBook,
+          description: '<p>A journey &amp; a <b>return</b>.</p><img src="broken">',
+          tags: ['Travel', 'Homecoming'],
           files: [{ id: 10, format: 'epub', role: 'primary', sizeBytes: null, mediaOverlay: { available: true, durationSeconds: 42 } }],
         },
       },
       global: globalStubs,
     })
 
-    expect(wrapper.text()).toContain('EPUB')
-    expect(wrapper.text()).not.toContain('NARR')
-    expect(wrapper.text()).toContain('Open read-aloud EPUB')
-    expect(wrapper.find('.lucide-headphones').exists()).toBe(true)
+    expect(wrapper.text()).toContain('A journey & a return.')
+    expect(wrapper.find('img').exists()).toBe(false)
+    for (const label of ['Fiction', 'Travel', 'Homecoming']) expect(wrapper.text()).toContain(label)
+    expect(wrapper.text()).not.toContain('EPUB')
+    expect(wrapper.text()).not.toContain('EN')
   })
 
   it('applies hover:bg-muted/50 when present with a readable file', () => {

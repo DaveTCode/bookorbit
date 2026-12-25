@@ -49,6 +49,7 @@ function formatLabel(file: BookFileRef | null): string {
 }
 
 function actionLabel(file: BookFileRef | null): string {
+  if (!hasMultipleFormats.value) return t(isAudioFile(file) ? 'book.table.read.play' : 'book.table.read.read')
   const format = formatLabel(file)
   return isAudioFile(file) ? t('book.table.read.playFormat', { format }) : t('book.table.read.readFormat', { format })
 }
@@ -131,8 +132,8 @@ function peekDefaultFile() {
         <button
           type="button"
           class="inline-flex h-7 w-7 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-          :aria-label="t('book.table.read.peekFormat', { format: formatLabel(peekFile) })"
-          :title="t('book.table.read.peekFormat', { format: formatLabel(peekFile) })"
+          :aria-label="t('book.actions.peek')"
+          :title="t('book.actions.peek')"
           @click.stop="peekDefaultFile"
         >
           <Eye :size="13" class="text-primary" />

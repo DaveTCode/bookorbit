@@ -5,9 +5,6 @@ import { Check, TriangleAlert } from '@lucide/vue'
 import type { ReadingHistoryRecord, ReadingHistorySummary } from '@bookorbit/types'
 import { READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
-import { formatColorVar } from '@/features/book/lib/format-colors'
-import { formatKeyCode } from '@/features/book/lib/book-formats'
-import HistoryCover from './HistoryCover.vue'
 import { formatDay, formatHours, formatMonthName } from '../lib/history-format'
 import { sourceBucketColor } from '../lib/read-facts'
 
@@ -94,12 +91,6 @@ const records = computed(() => {
   return out
 })
 
-const formatTotal = computed(() =>
-  Math.max(
-    1,
-    (props.summary?.formats ?? []).reduce((sum, format) => sum + format.reads, 0),
-  ),
-)
 const sourceTotal = computed(() =>
   Math.max(
     1,
@@ -118,10 +109,6 @@ function inQuarter(month: number) {
 
 function monthKey(month: number) {
   return `${props.year}-${String(month).padStart(2, '0')}`
-}
-
-function recordCover(record: ReadingHistoryRecord) {
-  return { ...record.item, authors: [], format: null, seriesName: null, seriesIndex: null }
 }
 
 function handleJump(month: number) {
@@ -310,32 +297,11 @@ function handleShowUndated() {
         >
           <dt class="whitespace-nowrap text-muted-foreground">{{ row.label }}</dt>
           <dd class="flex min-w-0 items-center justify-end gap-1.5 text-end font-semibold text-foreground">
-            <HistoryCover :item="recordCover(row.record)" class="h-[27px] w-[18px] rounded-[2px]" />
             <span class="truncate" :title="row.record.item.title ?? ''">{{ row.record.item.title ?? t('readingHistory.row.untitled') }}</span>
             <small class="shrink-0 text-[11px] font-medium text-muted-foreground">{{ row.value }}</small>
           </dd>
         </div>
       </dl>
-    </section>
-
-    <section v-if="summary?.formats.length" class="hidden border-b border-border px-3 pt-2.5 pb-3 xl:block">
-      <h3 class="mb-2 text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">{{ t('readingHistory.rail.formats') }}</h3>
-      <div class="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <span
-          v-for="format in summary.formats"
-          :key="format.format"
-          class="h-full"
-          :style="{ width: `${(format.reads / formatTotal) * 100}%`, backgroundColor: formatColorVar(format.format) }"
-        />
-      </div>
-      <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <li v-for="format in summary.formats.slice(0, 8)" :key="format.format" class="inline-flex items-center gap-1.5">
-          <span class="size-2 rounded-[2px]" :style="{ backgroundColor: formatColorVar(format.format) }" aria-hidden="true" />{{
-            formatKeyCode(format.format)
-          }}
-          <b class="font-semibold text-foreground tabular-nums">{{ format.reads }}</b>
-        </li>
-      </ul>
     </section>
 
     <section v-if="summary?.sources.length" class="hidden border-b border-border px-3 pt-2.5 pb-3 xl:block">

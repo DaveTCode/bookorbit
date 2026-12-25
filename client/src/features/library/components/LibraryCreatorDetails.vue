@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Library as LibraryIcon } from '@lucide/vue'
+import { Library as LibraryIcon } from '@lucide/vue'
 import type { CoverAspectRatio } from '@bookorbit/types'
 import AppIcon from '@/components/AppIcon.vue'
 import IconPicker from '@/components/IconPicker.vue'
@@ -52,21 +52,6 @@ const emit = defineEmits<{
 
 const iconChoices = computed(() => (props.icon && !SUGGESTED_ICONS.includes(props.icon) ? [props.icon, ...SUGGESTED_ICONS] : SUGGESTED_ICONS))
 
-const coverOptions = computed<{ value: CoverAspectRatio; title: string; hint: string; tiles: string[] }[]>(() => [
-  {
-    value: '2/3',
-    title: t('library.creator.details.gridShape.tallTitle'),
-    hint: t('library.creator.details.gridShape.tallHint'),
-    tiles: ['var(--format-ebook)', 'var(--format-document)', 'var(--format-audio)'],
-  },
-  {
-    value: '1/1',
-    title: t('library.creator.details.gridShape.squareTitle'),
-    hint: t('library.creator.details.gridShape.squareHint'),
-    tiles: ['var(--format-kindle)', 'var(--format-comic)', 'var(--format-audio)'],
-  },
-])
-
 function iconLabel(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
 }
@@ -85,10 +70,6 @@ function pickIcon(value: string) {
 
 function handlePickerOpen(open: boolean) {
   emit('update:pickerOpen', open)
-}
-
-function updateCoverAspectRatio(event: Event) {
-  emit('update:coverAspectRatio', (event.target as HTMLInputElement).value as CoverAspectRatio)
 }
 </script>
 
@@ -153,48 +134,6 @@ function updateCoverAspectRatio(event: Event) {
           </button>
         </div>
       </div>
-    </LibraryCreatorCard>
-
-    <LibraryCreatorCard :label="t('library.creator.details.gridShape.title')">
-      <fieldset aria-describedby="cover-style-description">
-        <legend class="sr-only">{{ t('library.creator.details.gridShape.title') }}</legend>
-        <div class="grid gap-2.5 @md:grid-cols-2">
-          <label
-            v-for="option in coverOptions"
-            :key="option.value"
-            class="flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring"
-            :class="
-              coverAspectRatio === option.value ? 'border-primary bg-primary/8 ring-1 ring-primary' : 'border-border bg-background hover:bg-muted'
-            "
-          >
-            <input
-              type="radio"
-              name="cover-aspect-ratio"
-              :value="option.value"
-              :checked="coverAspectRatio === option.value"
-              class="sr-only"
-              @change="updateCoverAspectRatio"
-            />
-            <span class="flex h-8 shrink-0 items-end gap-1" aria-hidden="true">
-              <span
-                v-for="tile in option.tiles"
-                :key="tile"
-                class="rounded-[3px] shadow-xs"
-                :class="option.value === '2/3' ? 'h-8 w-5' : 'size-7'"
-                :style="{ backgroundColor: tile }"
-              />
-            </span>
-            <span class="min-w-0">
-              <span class="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                {{ option.title }}
-                <Check v-if="coverAspectRatio === option.value" :size="14" class="text-primary" aria-hidden="true" />
-              </span>
-              <span class="block text-xs text-muted-foreground">{{ option.hint }}</span>
-            </span>
-          </label>
-        </div>
-        <p id="cover-style-description" class="mt-2.5 text-xs text-muted-foreground">{{ t('library.creator.details.gridShape.hint') }}</p>
-      </fieldset>
     </LibraryCreatorCard>
   </div>
 </template>

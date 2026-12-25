@@ -32,7 +32,7 @@ describe('EditionStrip', () => {
     i18n.global.locale.value = 'en'
   })
 
-  it('names the edition this page shows with its formats, library and this reader’s progress', () => {
+  it('names the current edition, library and reading progress without format badges', () => {
     const wrapper = mountStrip([
       entry(1, 'Ballantine Books · 2012', { formats: ['epub', 'm4b'], progress: { percentage: 100, finished: true } }, true),
       entry(2, 'Full Cast', { formats: ['m4b'], libraryName: 'Audiobooks', mediaKind: 'audiobook', progress: { percentage: 35, finished: false } }),
@@ -41,7 +41,7 @@ describe('EditionStrip', () => {
 
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Editions')
     const pills = wrapper.findAll('[data-testid="edition-pill"]')
-    expect(pills.map((pill) => pill.attributes('aria-label'))).toEqual(['Ballantine Books · 2012, EPUB and M4B, in Novels, finished'])
+    expect(pills.map((pill) => pill.attributes('aria-label'))).toEqual(['Ballantine Books · 2012 · Novels, Finished'])
     expect(pills[0]!.attributes('aria-current')).toBe('page')
     expect(pills[0]!.find('[data-testid="edition-pill-finished"]').exists()).toBe(true)
     expect(wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toEqual([{ name: 'book-detail', params: { bookId: 1 } }])
@@ -49,12 +49,12 @@ describe('EditionStrip', () => {
 
   it('shows this edition’s progress, or that its files are missing', () => {
     const reading = mountStrip([entry(1, 'Main'), entry(2, 'Full Cast', { progress: { percentage: 35, finished: false } }, true)])
-    expect(reading.get('[data-testid="edition-pill"]').attributes('aria-label')).toBe('Full Cast, EPUB, in Novels, 35% read')
+    expect(reading.get('[data-testid="edition-pill"]').attributes('aria-label')).toBe('Full Cast · Novels, 35% read')
     expect(reading.get('[data-testid="edition-pill"]').text()).toContain('35%')
 
     const lost = mountStrip([entry(1, 'Main'), entry(2, 'Lost', { status: 'missing', progress: { percentage: 40, finished: false } }, true)])
     const pill = lost.get('[data-testid="edition-pill"]')
-    expect(pill.attributes('aria-label')).toBe('Lost, EPUB, in Novels, files missing')
+    expect(pill.attributes('aria-label')).toBe('Lost · Novels, Files missing')
     expect(pill.find('[data-testid="edition-pill-missing"]').exists()).toBe(true)
     expect(pill.text()).not.toContain('40%')
   })

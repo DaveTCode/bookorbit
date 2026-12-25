@@ -20,6 +20,7 @@ import type {
 } from '@bookorbit/types';
 import type { BookCardLinkInfo, UnscopedBookRecommendation } from '@bookorbit/types';
 import {
+  BOOK_DESCRIPTION_PREVIEW_LENGTH,
   CAWPILE_SORT_FIELDS,
   PLAIN_EPUB_FILTER_FORMAT,
   READ_ALONG_FORMAT_PRIORITY,
@@ -128,6 +129,7 @@ type CollapsedRawRow = {
   cover_source: string | null;
   locked_fields: string[] | null;
   subtitle: string | null;
+  description: string | null;
   isbn13: string | null;
   hardcover_id: string | null;
   hardcover_edition_id: string | null;
@@ -634,6 +636,7 @@ export class BookRepository {
         addedAt: books.addedAt,
         updatedAt: books.updatedAt,
         title: bookMetadata.title,
+        description: sql<string | null>`left(${bookMetadata.description}, ${BOOK_DESCRIPTION_PREVIEW_LENGTH})`,
         ...(cursorOrder ? { cursorTitle: sql<string | null>`${bookTitleText(cursorOrder)}`.as('_cursor_title') } : {}),
         seriesId: bookMetadata.seriesId,
         seriesName: bookMetadata.seriesName,
@@ -1176,6 +1179,7 @@ export class BookRepository {
       coverSource: string | null;
       lockedFields: string[] | null;
       subtitle: string | null;
+      description: string | null;
       publisher: string | null;
       editionName: string | null;
       pageCount: number | null;
@@ -1421,7 +1425,8 @@ export class BookRepository {
           COALESCE(SUM(COALESCE(book_count, 1)), 0)${link.addFolded} AS book_total
         FROM representatives
       )
-      SELECT r.*, community_scores.score AS community_rating, totals.total_count, totals.work_total, totals.book_total
+      SELECT r.*, left(preview.description, ${BOOK_DESCRIPTION_PREVIEW_LENGTH}) AS description,
+        community_scores.score AS community_rating, totals.total_count, totals.work_total, totals.book_total
       FROM totals
       LEFT JOIN LATERAL (
         SELECT r.*
@@ -1431,6 +1436,7 @@ export class BookRepository {
         ORDER BY ${orderBy}
         LIMIT ${limit} OFFSET ${offset}
       ) r ON true
+      LEFT JOIN book_metadata preview ON preview.book_id = r.id
       ${bookLastReadJoinSql(sql`r.id`, userId)}
       LEFT JOIN LATERAL (SELECT ${bookCommunityRatingSql(sql`r.id`)} AS score) community_scores ON true
       ORDER BY ${orderBy}
@@ -1466,6 +1472,7 @@ export class BookRepository {
       coverSource: r.cover_source,
       lockedFields: r.locked_fields,
       subtitle: r.subtitle,
+      description: r.description,
       publisher: r.publisher,
       editionName: r.edition_name,
       pageCount: r.page_count !== null ? Number(r.page_count) : null,

@@ -30,6 +30,7 @@ type BookRow = {
   addedAt: Date;
   updatedAt?: Date;
   title: string | null;
+  description?: string | null;
   seriesId?: number | null;
   seriesName: string | null;
   seriesIndex: string | null;
@@ -254,6 +255,7 @@ export function assembleBookCards(
       status: row.status,
       coverAspectRatio: normalizeCoverAspectRatio(row.coverAspectRatio),
       title: row.title ?? basename(row.folderPath),
+      description: row.description ?? null,
       seriesId: row.seriesId ?? null,
       seriesName: row.seriesName ?? null,
       seriesIndex: row.seriesIndex ?? null,

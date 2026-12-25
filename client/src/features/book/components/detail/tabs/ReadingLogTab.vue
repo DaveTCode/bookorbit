@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { CalendarDays, Ellipsis, RotateCcw } from '@lucide/vue'
 import {
-  formatOfKey,
   Permission,
   READING_SESSION_SOURCE_BUCKET_LABELS,
   toReadingSessionSourceBucket,
@@ -17,7 +16,6 @@ import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-labe
 import { errorMessage } from '@/lib/api-json'
 import type { NewReadingSession, ReadingSessionPatch } from '@/features/book/api/reading-sessions.api'
 import { isListeningSession, type SessionBook } from '@/features/book/lib/session-book'
-import { bookFormatEntries } from '@/features/book/lib/book-formats'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { useDeferredLoading } from '@/composables/useDeferredLoading'
 import { useBookReadingLog } from '@/features/book/composables/useBookReadingLog'
@@ -159,14 +157,6 @@ async function releaseResetHold(deviceId: string): Promise<boolean> {
 
 type QuickFilter = 'all' | 'last30' | 'last90' | 'thisYear'
 const activeQuick = ref<QuickFilter>('all')
-const selectedFormat = ref<string | undefined>(undefined)
-
-// Sessions record the file format, so a read-along and a plain EPUB share the `epub` filter.
-const uniqueFormats = computed(() => [
-  ...new Set(bookFormatEntries(props.book.files, props.book.formatPriority).map((entry) => formatOfKey(entry.key))),
-])
-
-const hasMultipleFormats = computed(() => uniqueFormats.value.length >= 2)
 
 const timelineRoute = computed(() => ({ name: 'reading-timeline', query: { book: String(props.book.id) } }))
 
@@ -210,19 +200,13 @@ function buildDateFrom(quick: QuickFilter): string | undefined {
 
 function applyQuickFilter(quick: QuickFilter) {
   activeQuick.value = quick
-  setFilters({ dateFrom: buildDateFrom(quick), dateTo: undefined, format: selectedFormat.value })
+  setFilters({ dateFrom: buildDateFrom(quick), dateTo: undefined })
 }
 
 function handleQuickFilterClick(event: MouseEvent) {
   const value = (event.currentTarget as HTMLElement).dataset.quickFilter as QuickFilter | undefined
   if (!value) return
   applyQuickFilter(value)
-}
-
-function handleFormatChange(event: Event) {
-  const format = (event.target as HTMLSelectElement).value || undefined
-  selectedFormat.value = format
-  setFilters({ dateFrom: buildDateFrom(activeQuick.value), dateTo: undefined, format })
 }
 
 function handleSortChange(by: string, dir: 'asc' | 'desc') {
@@ -322,7 +306,7 @@ const sessionBook = computed<SessionBook>(() => ({
   hasCover: props.book.coverSource !== null,
   coverVersion: props.book.coverVersion,
   pageCount: props.book.pageCount,
-  formats: uniqueFormats.value,
+  formats: null,
 }))
 /** Named only where a device can send the session again. */
 const editedDevice = computed(() => {
@@ -467,18 +451,6 @@ const quickFilters = computed<{ label: string; value: QuickFilter }[]>(() => [
                 {{ quick.label }}
               </button>
             </div>
-
-            <label v-if="hasMultipleFormats" class="sr-only" for="reading-log-format">{{ t('book.detail.readingLog.ledger.colFormat') }}</label>
-            <select
-              v-if="hasMultipleFormats"
-              id="reading-log-format"
-              class="h-6 rounded-md border border-border bg-background px-1.5 text-[11px] font-medium text-muted-foreground transition-colors focus:outline-none focus:ring-1 focus:ring-primary"
-              :value="selectedFormat ?? ''"
-              @change="handleFormatChange"
-            >
-              <option value="">{{ t('book.detail.readingLog.filters.allFormats') }}</option>
-              <option v-for="format in uniqueFormats" :key="format" :value="format">{{ format.toUpperCase() }}</option>
-            </select>
 
             <RouterLink
               v-if="total > 0"

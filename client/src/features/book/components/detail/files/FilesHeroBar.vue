@@ -6,11 +6,8 @@ import { useResizeObserver } from '@vueuse/core'
 import { ArrowDown, ArrowUp, ArrowUpDown, AudioLines, CircleCheck, FilePlus, Loader2, TriangleAlert } from '@lucide/vue'
 import type { BookDetail } from '@bookorbit/types'
 import { formatBytes } from '@/lib/formatting'
-import { formatList } from '@/i18n/formatters'
-import { formatKeyName } from '@/features/book/lib/book-formats'
-import { formatColorVar } from '@/features/book/lib/format-colors'
 import { useCoverVersions } from '@/features/book/composables/useCoverVersions'
-import type { FormatShare, SortDirection, SortKey } from '@/features/book/composables/useBookFileTree'
+import type { SortDirection, SortKey } from '@/features/book/composables/useBookFileTree'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 const props = defineProps<{
@@ -18,7 +15,6 @@ const props = defineProps<{
   fileCount: number
   totalBytes: number
   runtimeLabel: string | null
-  formatShares: FormatShare[]
   folderSegments: string[]
   canUpload: boolean
   showReadAloud?: boolean
@@ -84,29 +80,13 @@ useResizeObserver([heroRef, statsRef, actionsRef], measureStacking)
 
 // A stacked stat row spans the strip, so its box does not resize when a value or label changes.
 watch(
-  () => [props.fileCount, props.totalBytes, props.runtimeLabel, props.formatShares.length, props.showReadAloud, props.canUpload, locale.value],
+  () => [props.fileCount, props.totalBytes, props.runtimeLabel, props.showReadAloud, props.canUpload, locale.value],
   () => nextTick(measureStacking),
 )
 
 const hasCover = computed(() => props.book.coverSource !== null)
 const coverSrc = computed(() => coverUrl(props.book.id, 'thumbnail', props.book.coverVersion))
 const isMissing = computed(() => props.book.status === 'missing')
-
-/**
- * A format worth naming is worth a visible sliver, however little of the folder it owns; a hairline
- * segment reads as a rendering fault rather than as "this one is small".
- */
-const meterSegments = computed(() =>
-  props.formatShares.map((share) => ({
-    key: share.key,
-    color: formatColorVar(share.key),
-    width: `${Math.max(share.fraction * 100, 1.5)}%`,
-  })),
-)
-
-const meterLabel = computed(() =>
-  [t('book.detail.files.compositionAria'), formatList(props.formatShares.map((share) => formatKeyName(share.key)))].join(': '),
-)
 
 function handleSort(key: SortKey) {
   emit('sort', key)
@@ -161,20 +141,6 @@ function handleRetryReadAloud() {
         <div v-if="runtimeLabel" class="hero-stat border-l border-border px-4 text-right">
           <dt class="text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{{ t('book.detail.files.stats.runtime') }}</dt>
           <dd class="mt-1.5 whitespace-nowrap text-base font-semibold leading-none tracking-tight tabular-nums">{{ runtimeLabel }}</dd>
-        </div>
-        <div class="hero-stat hero-meter min-w-[8.25rem] border-l border-border px-4">
-          <dt class="text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{{ t('book.detail.files.stats.formats') }}</dt>
-          <dd class="mt-1.5 flex h-4 items-center gap-2">
-            <span class="flex h-1.5 flex-1 gap-px overflow-hidden rounded-full bg-muted" role="img" :aria-label="meterLabel">
-              <span
-                v-for="segment in meterSegments"
-                :key="segment.key"
-                class="block h-full first:rounded-l-full last:rounded-r-full"
-                :style="{ width: segment.width, backgroundColor: segment.color }"
-              />
-            </span>
-            <span class="shrink-0 text-[11.5px] leading-none text-muted-foreground tabular-nums">{{ formatShares.length }}</span>
-          </dd>
         </div>
       </dl>
 
@@ -327,13 +293,6 @@ function handleRetryReadAloud() {
 
   .hero-stat {
     padding-inline: 0.75rem;
-  }
-
-  /* The meter needs a whole row once three numbers already share one. */
-  .hero-meter {
-    flex: 1 0 100%;
-    padding-inline-start: 0;
-    border-inline-start: 0;
   }
 
   .hero-actions {

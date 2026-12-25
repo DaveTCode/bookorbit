@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { Check, Clock, Copy, FolderOpen, History, Pencil, Tags, Users } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { Library, LibraryAccessEntry, LibraryScanHistoryEntry } from '@bookorbit/types'
-import { formatKeyName } from '@/features/book/lib/book-formats'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate, formatList, formatNumber } from '@/i18n/formatters'
@@ -41,11 +40,6 @@ const precedenceLabel = computed(() =>
   props.library.metadataPrecedence.length === 0
     ? t('settings.admin.libraries.detail.none')
     : formatList(props.library.metadataPrecedence.map((key) => METADATA_LABELS[key] ?? key)),
-)
-const formatsLabel = computed(() =>
-  props.library.allowedFormats.length === 0
-    ? t('settings.admin.libraries.detail.allSupported')
-    : formatList(props.library.allowedFormats.map((format) => formatKeyName(format))),
 )
 /** The first few names answer "who can see this" without opening the editor; the rest are counted. */
 const shownPeople = computed(() => (props.access ?? []).slice(0, PEOPLE_SHOWN))
@@ -158,10 +152,6 @@ async function copyPath(folderId: number, path: string) {
             <dd class="ms-auto min-w-0 truncate text-[12.5px] font-medium text-foreground" :title="precedenceLabel">{{ precedenceLabel }}</dd>
           </div>
           <div class="flex items-center gap-3 border-t border-border py-1.5">
-            <dt class="shrink-0 text-[12.5px] text-muted-foreground">{{ t('settings.admin.libraries.detail.allowedFormats') }}</dt>
-            <dd class="ms-auto min-w-0 truncate text-[12.5px] font-medium text-foreground" :title="formatsLabel">{{ formatsLabel }}</dd>
-          </div>
-          <div class="flex items-center gap-3 border-t border-border py-1.5">
             <dt class="shrink-0 text-[12.5px] text-muted-foreground">{{ t('settings.admin.libraries.detail.countsAsStarted') }}</dt>
             <dd class="ms-auto text-[12.5px] font-medium tabular-nums text-foreground">{{ readingThresholdLabel }}</dd>
           </div>
@@ -211,12 +201,6 @@ async function copyPath(folderId: number, path: string) {
             <dt class="shrink-0 text-[12.5px] text-muted-foreground">{{ t('settings.admin.libraries.detail.added') }}</dt>
             <dd class="ms-auto text-[12.5px] font-medium text-foreground">
               {{ formatDate(new Date(library.createdAt), { year: 'numeric', month: 'short', day: 'numeric' }) }}
-            </dd>
-          </div>
-          <div class="flex items-center gap-3 border-t border-border py-1.5">
-            <dt class="shrink-0 text-[12.5px] text-muted-foreground">{{ t('settings.admin.libraries.detail.gridShape') }}</dt>
-            <dd class="ms-auto text-[12.5px] font-medium text-foreground">
-              {{ t(`settings.admin.libraries.detail.gridShapeValue.${library.coverAspectRatio === '1/1' ? 'square' : 'tall'}`) }}
             </dd>
           </div>
         </dl>

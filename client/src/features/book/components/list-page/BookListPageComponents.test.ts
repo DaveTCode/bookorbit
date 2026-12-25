@@ -15,8 +15,8 @@ const BOOK = { id: 4, title: 'Dune' }
 function fakePage(overrides: Record<string, unknown> = {}) {
   return reactive({
     viewType: 'genre',
-    viewMode: 'grid',
-    effectiveViewMode: 'grid',
+    viewMode: 'list',
+    effectiveViewMode: 'list',
     searchQuery: '',
     filterTokens: [],
     isNarrowed: false,
@@ -29,16 +29,12 @@ function fakePage(overrides: Record<string, unknown> = {}) {
     filterRuleCount: 0,
     filter: undefined,
     selectionMode: false,
-    coverSize: 160,
-    gridGap: 28,
-    showJumpRails: true,
+    pager: { page: 0, hasNext: false, hasPrevious: false, next: vi.fn(), previous: vi.fn() },
+    getSelectionPayload: () => ({ bookIds: [] }),
     effectiveCollapseEnabled: false,
     tableRef: null,
     books: [BOOK],
-    slots: [BOOK],
-    contiguousPrefix: [BOOK],
     loading: false,
-    hasMorePrefix: false,
     workTotal: 1,
     total: 1,
     booksInitialized: true,
@@ -53,9 +49,7 @@ function fakePage(overrides: Record<string, unknown> = {}) {
     setViewMode: vi.fn<(...args: unknown[]) => void>(),
     handleSelect: vi.fn<(...args: unknown[]) => void>(),
     handleBookAction: vi.fn<(...args: unknown[]) => void>(),
-    bindGrid: vi.fn<(...args: unknown[]) => void>(),
     bindTable: vi.fn<(...args: unknown[]) => void>(),
-    bindSentinel: vi.fn<(...args: unknown[]) => void>(),
     ...overrides,
   }) as unknown as BookListPage
 }
@@ -136,7 +130,7 @@ describe('BookListToolbar', () => {
 
 describe('BookListContent', () => {
   it.each([
-    ['grid', 'VirtualBookGrid'],
+    ['grid', 'BookListRow'],
     ['list', 'BookListRow'],
     ['table', 'VirtualBookTable'],
   ])('renders the %s view', (mode, component) => {
@@ -162,14 +156,20 @@ describe('BookListContent', () => {
     expect(page.handleSelect).toHaveBeenCalledWith(4, true)
   })
 
-  it('reports that every book has loaded at the end of the list', () => {
+  it('offers the same bounded paging in list and table without a grid rail', async () => {
+    const page = fakePage()
+    page.pager.hasNext = true
     const wrapper = mount(BookListContent, {
-      props: { page: fakePage({ effectiveViewMode: 'list' }) },
+      props: { page },
       global: { plugins: [i18n], stubs },
     })
 
-    expect(wrapper.text()).toContain('All 1 books loaded')
-    expect(wrapper.find('[data-stub="JumpRail"]').exists()).toBe(true)
+    await wrapper.get('nav button:last-child').trigger('click')
+    page.effectiveViewMode = 'table'
+    await flushPromises()
+    await wrapper.get('nav button:last-child').trigger('click')
+    expect(page.pager.next).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-stub="JumpRail"]').exists()).toBe(false)
   })
 })
 

@@ -11,6 +11,11 @@ export function copySort(sort: SortSpec[]): SortSpec[] {
   return sort.map((item) => ({ ...item }))
 }
 
+export function browseSort(sort: SortSpec[], fallback = DEFAULT_SORT): SortSpec[] {
+  const supported = sort.filter(({ field }) => field !== 'language' && field !== 'format')
+  return copySort(supported.length ? supported : fallback)
+}
+
 export function sortsEqual(left: SortSpec[], right: SortSpec[]): boolean {
   return left.length === right.length && left.every((item, index) => item.field === right[index]?.field && item.dir === right[index]?.dir)
 }

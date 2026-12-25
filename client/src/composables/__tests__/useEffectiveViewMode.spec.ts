@@ -32,18 +32,19 @@ describe('useEffectiveViewMode', () => {
     expect(effectiveViewMode.value).toBe('table')
   })
 
-  it('forces grid on mobile when viewMode is table', () => {
+  it('uses list on mobile without losing the desktop table preference', () => {
     breakpointMd.value = false
     const { viewMode, effectiveViewMode } = useEffectiveViewMode()
     viewMode.value = 'table'
-    expect(effectiveViewMode.value).toBe('grid')
+    expect(effectiveViewMode.value).toBe('list')
+    expect(viewMode.value).toBe('table')
   })
 
-  it('keeps grid viewMode as-is on mobile', () => {
+  it('falls back to the list for old grid preferences', () => {
     breakpointMd.value = false
     const { viewMode, effectiveViewMode } = useEffectiveViewMode()
     viewMode.value = 'grid'
-    expect(effectiveViewMode.value).toBe('grid')
+    expect(effectiveViewMode.value).toBe('list')
   })
 
   it('keeps list viewMode as-is on mobile', () => {

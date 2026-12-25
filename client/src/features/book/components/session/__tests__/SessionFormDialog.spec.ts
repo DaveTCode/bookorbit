@@ -134,22 +134,16 @@ describe('SessionFormDialog adding a session', () => {
     expect(hasField('Format')).toBe(false)
   })
 
-  it('sends the format that was picked, and none otherwise', async () => {
+  it('logs a session without asking for a format even with multiple files', async () => {
     const wrapper = await mountForm({ book: EMMA })
-    const options = [...(field('Format').element as unknown as HTMLSelectElement).options].map((option) => option.text)
-    expect(options).toEqual(['No specific format', 'EPUB', 'M4B'])
+    expect(hasField('Format')).toBe(false)
     await submitDialog()
     expect(wrapper.emitted('add')?.[0]?.[1]).not.toHaveProperty('format')
-
-    await field('Format').setValue('m4b')
-    await submitDialog()
-    expect(wrapper.emitted('add')?.[1]?.[1]).toMatchObject({ format: 'm4b' })
   })
 
   it('starts afresh each time it is opened', async () => {
     const wrapper = await mountForm({ recentBooks: [DUNE, EMMA] })
     await dialogButton(/Emma/).trigger('click')
-    await field('Format').setValue('epub')
     await field('Minutes').setValue('0')
     await submitDialog()
     expect(dialogError()).not.toBeNull()

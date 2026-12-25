@@ -47,7 +47,7 @@ describe('useDisplaySettings preferences helpers', () => {
       portraitCoverSize: 130,
       squareCoverSize: 150,
       coverSizeScope: 'per-view',
-      viewMode: 'grid',
+      viewMode: 'list',
       cardOverlays: ['format', 'rating'],
       showJumpRails: true,
       bookSpineOverlay: 'strong',

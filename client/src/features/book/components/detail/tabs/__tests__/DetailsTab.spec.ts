@@ -398,7 +398,7 @@ describe('DetailsTab cover surface', () => {
     expect(activityCard.classes().some((className) => className.includes('min-h-0'))).toBe(false)
   })
 
-  it('places Story Guide in the rail right after Formats at every width, mounted once', async () => {
+  it('keeps Story Guide in the rail without showing an empty formats card', async () => {
     const wrapper = mountDetails(makeBook())
     await flushPromises()
 
@@ -408,7 +408,7 @@ describe('DetailsTab cover surface', () => {
 
     expect(storyGuide).toHaveLength(1)
     expect(column.element.contains(storyGuide[0]!.element)).toBe(false)
-    expect(storyGuide[0]!.element.previousElementSibling).toBe(editions[0]!.element)
+    expect(editions).toHaveLength(0)
   })
 
   it('hands Your reading the status and dates, and saves edited dates through the status route in one request', async () => {
