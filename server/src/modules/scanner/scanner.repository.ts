@@ -44,6 +44,7 @@ type MoveBookToLibraryResult = Pick<typeof books.$inferSelect, 'id' | 'libraryId
 
 const CLAIM_LOOKUP_BATCH_SIZE = 1000;
 const LIBRARY_LOOKUP_CHUNK = 1000;
+const BOOK_ID_BATCH_SIZE = 1000;
 
 /** When a finished scan ended, never null, so no row drops out of a keyset comparison. */
 const SCAN_FINISH = sql`coalesce(${scanJobs.completedAt}, ${scanJobs.startedAt})`;
@@ -483,8 +484,10 @@ export class ScannerRepository {
   }
 
   async markBooksAsMissing(ids: number[]) {
-    if (ids.length === 0) return;
-    await this.db.update(books).set({ status: 'missing', updatedAt: new Date() }).where(inArray(books.id, ids));
+    const updatedAt = new Date();
+    for (const batch of chunk([...new Set(ids)], BOOK_ID_BATCH_SIZE)) {
+      await this.db.update(books).set({ status: 'missing', updatedAt }).where(inArray(books.id, batch));
+    }
   }
 
   // ── Book Files ─────────────────────────────────────────────────────────────
@@ -817,8 +820,12 @@ export class ScannerRepository {
   }
 
   async findBookFilesByBookIds(bookIds: number[]): Promise<(typeof bookFiles.$inferSelect)[]> {
-    if (bookIds.length === 0) return [];
-    return this.db.select().from(bookFiles).where(inArray(bookFiles.bookId, bookIds));
+    const files: (typeof bookFiles.$inferSelect)[] = [];
+    for (const batch of chunk([...new Set(bookIds)], BOOK_ID_BATCH_SIZE)) {
+      const rows = await this.db.select().from(bookFiles).where(inArray(bookFiles.bookId, batch));
+      for (const row of rows) files.push(row);
+    }
+    return files;
   }
 
   async deleteBookFile(id: number) {

@@ -1,3 +1,4 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { ScannerRepository } from './scanner.repository';
 
 type QueryKind = 'select' | 'insert' | 'update' | 'delete';
@@ -148,6 +149,34 @@ describe('ScannerRepository', () => {
     expect(chains.insert[0].mocks.onConflictDoUpdate).toHaveBeenCalledTimes(1);
     expect(chains.insert[1].mocks.onConflictDoNothing).toHaveBeenCalledTimes(1);
     expect(db.update).toHaveBeenCalledTimes(4);
+  });
+
+  it('marks missing books in bounded updates even above the PostgreSQL parameter limit', async () => {
+    const { repo, chains } = makeRepo();
+    const ids = Array.from({ length: 98_024 }, (_, index) => index + 1);
+
+    await repo.markBooksAsMissing([...ids, ids[0]]);
+
+    const dialect = new PgDialect();
+    const batches = chains.update.map(({ mocks }) => dialect.sqlToQuery(mocks.where.mock.calls[0][0]).params);
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.every((batch) => batch.length <= 1000)).toBe(true);
+    expect(batches.flat()).toEqual(ids);
+    expect(chains.update.every(({ mocks }) => mocks.set.mock.calls[0][0].status === 'missing')).toBe(true);
+  });
+
+  it('collects files across lookup batches without querying duplicate book IDs twice', async () => {
+    const { repo, chains, queues } = makeRepo();
+    const ids = Array.from({ length: 1001 }, (_, index) => index + 1);
+    const first = { id: 1, bookId: 1 };
+    const last = { id: 2, bookId: 1001 };
+    queues.select.push([first], [last]);
+
+    await expect(repo.findBookFilesByBookIds([...ids, ids[0]])).resolves.toEqual([first, last]);
+
+    const dialect = new PgDialect();
+    const batches = chains.select.map(({ mocks }) => dialect.sqlToQuery(mocks.where.mock.calls[0][0]).params);
+    expect(batches).toEqual([ids.slice(0, 1000), ids.slice(1000)]);
   });
 
   it('promotes processing books to present and reports whether a row changed', async () => {
